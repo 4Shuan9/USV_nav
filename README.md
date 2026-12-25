@@ -2,7 +2,10 @@
 
 A ROS 2 Humble + PX4 + Nav2 mapless autonomous navigation workspace for an unmanned surface vehicle (USV), supporting both outdoor GPS and indoor 2D LiDAR (`rf2o`) odometry modes.
 
-<img width="480" alt="USV Nav2 autonomous navigation demo" src="images/USV_Nav2.gif" />
+<p align="center">
+  <img width="46%" alt="USV autonomous navigation (overhead view)" src="images/usv_nav_overhead.gif" />
+  <img width="46%" alt="USV autonomous navigation (waterline view)" src="images/usv_nav_waterline.gif" />
+</p>
 
 ## Key Features
 

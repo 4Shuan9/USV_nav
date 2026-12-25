@@ -6,9 +6,6 @@ build/
 install/
 log/
 
-# Third-party ROS 2 packages (clone separately)
-ros2_ws/src/rf2o_laser_odometry/
-
 # Editor / Python artifacts
 *.swp
 *~

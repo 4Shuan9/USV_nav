@@ -21,20 +21,24 @@ A ROS 2 Humble + PX4 + Nav2 mapless autonomous navigation workspace for an unman
 | Navigation | Nav2 (`nav2_bringup`) |
 | PX4 Interface | `px4_msgs` (in `~/ros2_ws`) |
 | DDS Middleware | `Micro-XRCE-DDS-Agent` |
-| LiDAR Odometry | `rf2o_laser_odometry` (`ros2` branch) |
+| LiDAR Odometry | `rf2o_laser_odometry` (`ros2` branch, in `~/ros2_ws`) |
 
 ## Quick Start Guide
 
 ### Build
 
-Clone the third-party `rf2o_laser_odometry` package (ignored by `.gitignore`) into `ros2_ws/src/`:
+`~/ros2_ws` is the shared dependency workspace containing `px4_msgs` and `rf2o_laser_odometry`. Clone and build `rf2o_laser_odometry` there first:
 
 ```bash
-cd ~/USV_nav
-git clone -b ros2 https://github.com/MAPIRlab/rf2o_laser_odometry.git ros2_ws/src/rf2o_laser_odometry
+# Clone and build rf2o_laser_odometry in the shared dependency workspace ~/ros2_ws
+cd ~/ros2_ws/src
+git clone -b ros2 https://github.com/MAPIRlab/rf2o_laser_odometry.git
+cd ~/ros2_ws
+source /opt/ros/humble/setup.bash
+CMAKE_BUILD_PARALLEL_LEVEL=2 colcon build --symlink-install --packages-select rf2o_laser_odometry
 ```
 
-Build the workspace:
+Then build the `USV_nav` workspace:
 
 ```bash
 cd ~/USV_nav/ros2_ws

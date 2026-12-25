@@ -51,14 +51,14 @@ controller_server:
     general_goal_checker:
       stateful: True
       plugin: "nav2_controller::SimpleGoalChecker"
-      xy_goal_tolerance: 0.2
+      xy_goal_tolerance: 0.3
       yaw_goal_tolerance: 3.1416
 
     FollowPath:
       plugin: "nav2_regulated_pure_pursuit_controller::RegulatedPurePursuitController"
-      desired_linear_vel: 0.5
-      lookahead_dist: 1.5
-      min_lookahead_dist: 0.5
+      desired_linear_vel: 0.6
+      lookahead_dist: 1.2
+      min_lookahead_dist: 0.4
       max_lookahead_dist: 3.0
       lookahead_time: 1.5
       rotate_to_heading_angular_vel: 0.5
@@ -102,10 +102,11 @@ local_costmap:
           data_type: "LaserScan"
           raytrace_max_range: 9.0
           obstacle_max_range: 9.0
+          inf_is_valid: True
 
       inflation_layer:
         plugin: "nav2_costmap_2d::InflationLayer"
-        cost_scaling_factor: 2.5
+        cost_scaling_factor: 3.0
         inflation_radius: 1.0
 
 global_costmap:
@@ -139,7 +140,7 @@ global_costmap:
 
       inflation_layer:
         plugin: "nav2_costmap_2d::InflationLayer"
-        cost_scaling_factor: 2.5
+        cost_scaling_factor: 3.0
         inflation_radius: 1.0
 
 planner_server:

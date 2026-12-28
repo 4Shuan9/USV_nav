@@ -2,6 +2,7 @@
 from copy import deepcopy
 from pathlib import Path
 import tempfile
+import xml.etree.ElementTree as ET
 import yaml
 
 from ament_index_python.packages import get_package_share_directory
@@ -62,8 +63,15 @@ def navigation(boat, radius, half_beam, config, folder, crossing, scale=1.0, way
                  footprint=str([[round(x*scale, 4), round(y*scale, 4)] for x, y in (
                      (0.38, half_beam), (-0.38, half_beam),
                      (-0.38, -half_beam), (0.38, -half_beam))]))
+    # RemovePassedGoals has its own map/base_link defaults, independent of Nav2.
+    tree = ET.parse(config/('port_through.xml' if scale > 1 else 'through.xml'))
+    for remove in tree.iter('RemovePassedGoals'):
+        remove.set('global_frame', 'odom')
+        remove.set('robot_base_frame', base)
+    through = folder/(boat + '_through.xml')
+    tree.write(through)
     params['bt_navigator'].update(robot_base_frame=base,
-                                  default_nav_through_poses_bt_xml=str(config/'through.xml'),
+                                  default_nav_through_poses_bt_xml=str(through),
                                   default_nav_to_pose_bt_xml=str(config/('port_navigation.xml' if scale > 1 else 'navigation.xml')))
     for name in ('controller_server', 'bt_navigator'):
         params[name]['odom_topic'] = f'/{boat}/odom'
@@ -85,10 +93,11 @@ def navigation(boat, radius, half_beam, config, folder, crossing, scale=1.0, way
     # Both vessels use the same world odom and global /tf tree.
     nodes = [Node(package=pkg, executable=name, name=name, namespace=boat,
                   parameters=[str(path)], output='screen') for name, pkg in servers.items()]
-    nodes.append(Node(package='nav2_lifecycle_manager', executable='lifecycle_manager',
+    manager = Node(package='nav2_lifecycle_manager', executable='lifecycle_manager',
                       name='lifecycle_manager_navigation', namespace=boat,
                       parameters=[dict(use_sim_time=True, autostart=True,
-                                       node_names=list(servers), bond_timeout=10.0)]))
+                                       node_names=list(servers), bond_timeout=10.0)])
+    nodes.append(TimerAction(period=1.0, actions=[manager]) if scale > 1 else manager)
     return nodes
 
 

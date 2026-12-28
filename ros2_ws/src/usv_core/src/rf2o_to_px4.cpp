@@ -8,6 +8,7 @@ class Rf2oToPx4 : public rclcpp::Node
 public:
     Rf2oToPx4() : Node("rf2o_to_px4")
     {
+        use_sample_stamp_ = declare_parameter("use_sample_stamp", false);
         rf2o_sub_ = this->create_subscription<nav_msgs::msg::Odometry>(
             "/odom_rf2o", 10,
             std::bind(&Rf2oToPx4::odomCallback, this, std::placeholders::_1)
@@ -21,12 +22,14 @@ public:
     }
 
 private:
+    bool use_sample_stamp_;
     void odomCallback(const nav_msgs::msg::Odometry::SharedPtr msg)
     {
         px4_msgs::msg::VehicleOdometry px4_odom;
         
         px4_odom.timestamp = this->get_clock()->now().nanoseconds() / 1000;
-        px4_odom.timestamp_sample = px4_odom.timestamp;
+        px4_odom.timestamp_sample = use_sample_stamp_ ?
+            rclcpp::Time(msg->header.stamp).nanoseconds() / 1000 : px4_odom.timestamp;
 
         // 位置是全局坐标系 (NED)
         px4_odom.pose_frame = px4_msgs::msg::VehicleOdometry::POSE_FRAME_NED;

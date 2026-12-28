@@ -1,0 +1,21 @@
+<root main_tree_to_execute="MainTree">
+  <BehaviorTree ID="MainTree">
+    <RecoveryNode number_of_retries="8">
+      <PipelineSequence>
+        <RateController hz="2.0">
+          <Sequence>
+            <RemovePassedGoals input_goals="{goals}" output_goals="{goals}" radius="0.48" />
+            <ComputePathThroughPoses goals="{goals}" path="{path}" planner_id="GridBased" />
+          </Sequence>
+        </RateController>
+        <FollowPath path="{path}" controller_id="FollowPath" goal_checker_id="goal_checker" />
+      </PipelineSequence>
+      <Sequence>
+        <ClearCostmapExceptRegion service_name="global_costmap/clear_except_global_costmap" reset_distance="6.0" />
+        <Delay delay_msec="1000">
+          <AlwaysSuccess />
+        </Delay>
+      </Sequence>
+    </RecoveryNode>
+  </BehaviorTree>
+</root>

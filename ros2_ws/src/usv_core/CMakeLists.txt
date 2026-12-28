@@ -29,8 +29,8 @@ ament_target_dependencies(usv_offboard_test
   rclcpp px4_msgs tf2)
 
 add_executable(cmd_vel_to_px4 src/cmd_vel_to_px4.cpp)
-ament_target_dependencies(cmd_vel_to_px4 
-  rclcpp geometry_msgs px4_msgs tf2)
+ament_target_dependencies(cmd_vel_to_px4
+  rclcpp nav_msgs geometry_msgs px4_msgs tf2)
 
 add_executable(keyboard_to_px4 src/keyboard_to_px4.cpp)
 ament_target_dependencies(keyboard_to_px4 

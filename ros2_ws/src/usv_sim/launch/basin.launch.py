@@ -22,12 +22,10 @@ def generate_launch_description():
     run_path(str(here/'basin.py'))['populate'](world, share, folder)
     path = folder/'basin.sdf'
     tree.write(path)
-    gui = Path('/usr/share/gz/gz-sim8/gui/gui.config').read_text()
-    gui = gui[gui.index('<!-- Quick start'):].split('<plugin filename="Shapes"')[0]
-    gui = gui.replace('1000</width>', '1360</width>').replace('845</height>', '920</height>')
-    gui = gui.replace('-6 0 6 0 0.5 0', '6 -27 29.5 0 0.948 1.789')
-    config = folder/'basin.config'
-    config.write_text(gui)
+    gui = (share/'config/harbor_gui.config').read_text()
+    config = path.with_suffix('.config')
+    config.write_text(gui.replace('@WIDTH@', '1360').replace('@HEIGHT@', '920')
+                    .replace('@CAMERA@', '6 -27 29.5 0 0.948 1.789'))
     gz = ExecuteProcess(cmd=['gz', 'sim', '-r', '--gui-config', str(config), str(path)],
                         output='screen')
     return LaunchDescription([

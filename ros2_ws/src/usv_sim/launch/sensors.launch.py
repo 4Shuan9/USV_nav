@@ -100,20 +100,20 @@ def generate_launch_description():
 
 def sensor_launch(environment=None, camera='0.4 -2.27 3.20 0 0.95 1.5707963',
                   extra_channels=(), scale=None, selected=None, channels_for=None, view_file=None,
-                  rviz_namespace=None, bridge_remappings=()):
+                  rviz_namespace=None, bridge_remappings=(), headless=False, separate_scan=False):
     share = Path(get_package_share_directory('usv_sim'))
     tmp = tempfile.TemporaryDirectory(prefix='usv_sensors_')
     path = Path(tmp.name)/'sensors.sdf'
     scene(share, path, environment, selected)
-    gui = Path('/usr/share/gz/gz-sim8/gui/gui.config').read_text()
-    gui = gui[gui.index('<!-- Quick start'):].split('<plugin filename="Shapes"')[0]
-    gui = gui.replace('-6 0 6 0 0.5 0', camera)
+    gui = (share/'config/harbor_gui.config').read_text()
     gui_file = path.with_suffix('.config')
-    gui_file.write_text(gui.replace('1000</width>', '830</width>'))
-    gz = ExecuteProcess(cmd=['gz','sim','-r','--gui-config',str(gui_file),str(path)],output='screen')
+    gui_file.write_text(gui.replace('@WIDTH@', '830').replace('@HEIGHT@', '845')
+                    .replace('@CAMERA@', camera))
+    gz = ExecuteProcess(cmd=['gz','sim','-r', *(['-s'] if headless else ['--gui-config',str(gui_file)]),str(path)],output='screen')
     channels = ['/clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock']
     for n in channels_for or BOATS:
-        channels.extend(f'/{n}/{topic}@{ros}[gz.msgs.{msg}' for topic,(ros,msg) in CHANNELS.items())
+        channels.extend(f'/{n}/{topic}@{ros}[gz.msgs.{msg}' for topic,(ros,msg) in CHANNELS.items()
+                        if not (separate_scan and topic == "scan"))
     channels.extend(extra_channels)
     bridge = Node(package='ros_gz_bridge', executable='parameter_bridge',
                   name='usv_sensor_bridge', arguments=channels,

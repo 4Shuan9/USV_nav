@@ -12,6 +12,7 @@ class Px4ToNav2 : public rclcpp::Node
 public:
     Px4ToNav2() : Node("px4_to_nav2")
     {
+        base_height_ = declare_parameter("base_height", 0.15);
         px4_odom_sub_ = this->create_subscription<px4_msgs::msg::VehicleOdometry>(
             "/fmu/out/vehicle_odometry", 
             rclcpp::QoS(10).best_effort(),
@@ -25,6 +26,7 @@ public:
     }
 
 private:
+    double base_height_;
     void odomCallback(const px4_msgs::msg::VehicleOdometry::SharedPtr msg)
     {
         if (std::isnan(msg->position[0]) || std::isnan(msg->q[0])) return;
@@ -45,11 +47,11 @@ private:
 
         odom_msg.pose.pose.position.x = msg->position[1];  
         odom_msg.pose.pose.position.y = msg->position[0];  
-        odom_msg.pose.pose.position.z = 0.15;
+        odom_msg.pose.pose.position.z = base_height_;
         
         t.transform.translation.x = msg->position[1];
         t.transform.translation.y = msg->position[0];
-        t.transform.translation.z = 0.15;
+        t.transform.translation.z = base_height_;
 
         tf2::Quaternion q_px4(msg->q[1], msg->q[2], msg->q[3], msg->q[0]);
         double roll_frd, pitch_frd, yaw_ned;

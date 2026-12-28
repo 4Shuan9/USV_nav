@@ -1,4 +1,4 @@
-"""G5: one 1.8 m survey vessel in the common G1 basin."""
+"""One 1.8 m survey vessel in the common G1 basin."""
 from pathlib import Path
 from runpy import run_path
 import tempfile
@@ -9,7 +9,7 @@ from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
 from launch_ros.actions import Node
 from launch.actions import DeclareLaunchArgument, OpaqueFunction, RegisterEventHandler, TimerAction
-from launch.event_handlers import OnShutdown
+from launch.event_handlers import OnProcessStart, OnShutdown
 from launch.substitutions import LaunchConfiguration
 
 SCALE = 1.80 / .75
@@ -59,9 +59,18 @@ def enlarge(model, boat):
 
 def start(context):
     boat = LaunchConfiguration('boat').perform(context)
-    indoor = LaunchConfiguration('indoor_mode').perform(context) == 'true'
+    mode = LaunchConfiguration('indoor_mode').perform(context)
     sitl = LaunchConfiguration('px4_sitl').perform(context) == 'true'
-    indoor = indoor and not sitl
+    indoor = not sitl if mode == 'auto' else mode == 'true'
+    guard_on = LaunchConfiguration('traffic_guard').perform(context) == 'true'
+    noise = float(LaunchConfiguration('lidar_noise').perform(context))
+    blind = float(LaunchConfiguration('rear_blind_deg').perform(context))
+    if not (0 <= noise <= 1 and 0 <= blind <= 180):
+        raise ValueError('Invalid lidar_noise (0..1 m) or rear_blind_deg (0..180)')
+    delays = [float(LaunchConfiguration(k+'_delay').perform(context))
+              for k in ('rf2o', 'nav2', 'offboard')]
+    if not all(0 <= d <= 120 for d in delays):
+        raise ValueError('Startup delays must be between 0 and 120 seconds')
     original = boat+'_750'
     share = Path(get_package_share_directory('usv_sim'))
     here = share/'launch'
@@ -85,6 +94,17 @@ def start(context):
         ET.SubElement(buoyancy, 'enable').text = boat+'::base_link'
         model = world.find(f"model[@name='{original}']")
         enlarge(model, boat)
+        sensor = model.find("link/sensor[@type='gpu_lidar']")
+        if sitl and indoor:
+            sensor.find('update_rate').text = '20'
+        if noise:
+            sensor.find('lidar').append(ET.fromstring(
+                f'<noise><type>gaussian</type><mean>0</mean><stddev>{noise}</stddev></noise>'))
+        if blind:
+            scan = sensor.find('lidar/scan/horizontal')
+            scan.find('min_angle').text = str(-3.14159265359 + blind*0.00872664626)
+            scan.find('max_angle').text = str(3.13286600733 - blind*0.00872664626)
+            scan.find('samples').text = str(round(720 - 2*blind))
         if sitl:
             px4['add_px4_sensors'](world, model, boat)
         root = ET.Element("sdf", version="1.10")
@@ -132,11 +152,12 @@ def start(context):
     odom_remaps = [(f'/{boat}/odom', f'/{boat}/odom_ground_truth')] if indoor or sitl else []
     launch = sensors(environment=environment, selected=original, channels_for=(boat,),
                      extra_channels=[f'/{n}/odom@nav_msgs/msg/Odometry[gz.msgs.Odometry' for n in traffic],
-                     bridge_remappings=odom_remaps,
+                     bridge_remappings=odom_remaps, separate_scan=indoor, headless=LaunchConfiguration('headless').perform(context) == 'true',
                      camera='5 -19 26 0 0.923 1.828', view_file=rviz, rviz_namespace=boat)
     radius = round(SCALE*(.38**2+beam**2)**.5+.03, 3)
     guard = Node(package='usv_sim', executable='port_traffic.py', namespace=boat,
-                 parameters=[{'use_sim_time': True, 'radius': radius, **routes}], output='screen')
+                 parameters=[{'use_sim_time': True, 'radius': radius, 'enabled': guard_on,
+                              'own_topic': 'odom_ground_truth' if indoor or sitl else 'odom', **routes}], output='screen')
     nodes = nav['navigation'](boat, radius,
                               beam, share/'config', folder, False, scale=SCALE, waypoints=True, px4_sitl=sitl)
     localization = []
@@ -146,28 +167,47 @@ def start(context):
                     name='rf2o_laser_odometry', namespace=boat, output='screen',
                     parameters=[{
                         'use_sim_time': True, 'laser_scan_topic': f'/{boat}/scan',
-                        'odom_topic': f'/{boat}/odom', 'publish_tf': False,
+                        'odom_topic': f'/{boat}/odom_rf2o' if sitl else f'/{boat}/odom', 'publish_tf': False,
                         'base_frame_id': f'{boat}/base_link', 'odom_frame_id': 'odom',
-                        'init_pose_from_topic': '', 'freq': 10.0,
+                        'init_pose_from_topic': '', 'freq': 20.0 if sitl else 10.0,
                     }])
-        localization.append(TimerAction(period=2., actions=[rf2o]))
+        # rf2o reads the laser extrinsics only on its first scan. Allow DDS to
+        # deliver the latched static transforms before connecting the scan.
+        scan_bridge = Node(package='ros_gz_bridge', executable='parameter_bridge',
+                           name='usv_scan_bridge', output='screen',
+                           arguments=[f'/{boat}/scan@sensor_msgs/msg/LaserScan[gz.msgs.LaserScan'])
+        localization.append(RegisterEventHandler(OnProcessStart(
+            target_action=rf2o, on_start=[TimerAction(period=1., actions=[scan_bridge])])))
+        localization.append(TimerAction(period=delays[0], actions=[rf2o]))
+        if sitl:
+            localization.append(Node(package='usv_core', executable='rf2o_to_px4', namespace=boat,
+                parameters=[{'use_sim_time': True, 'use_sample_stamp': True}],
+                remappings=[('/odom_rf2o', f'/{boat}/odom_rf2o'),
+                            ('/fmu/in/vehicle_visual_odometry', '/port_sitl/fmu/in/vehicle_visual_odometry')]))
     if sitl:
         propulsion = px4['sitl_actions'](
             folder, boat, model_file, LaunchConfiguration('px4_dir').perform(context),
-            int(LaunchConfiguration('xrce_port').perform(context)))
+            int(LaunchConfiguration('xrce_port').perform(context)), indoor, delays[2])
     else:
         propulsion = controls((boat,), model_file, [('cmd_vel', 'guarded_cmd_vel')])
     return [RegisterEventHandler(OnShutdown(on_shutdown=[
                 OpaqueFunction(function=lambda ctx: tmp.cleanup())])),
             *launch.entities, *localization, guard,
             *propulsion,
-            TimerAction(period=4., actions=nodes)]
+            TimerAction(period=delays[1], actions=nodes)]
 
 
 def generate_launch_description():
     return LaunchDescription([
         DeclareLaunchArgument('boat', choices=['catamaran', 'monohull']),
-        DeclareLaunchArgument('indoor_mode', default_value='true', choices=['true', 'false'],
+        DeclareLaunchArgument('headless', default_value='false', choices=['true', 'false']),
+        DeclareLaunchArgument('traffic_guard', default_value='true', choices=['true', 'false']),
+        DeclareLaunchArgument('rf2o_delay', default_value='2.0'),
+        DeclareLaunchArgument('nav2_delay', default_value='4.0'),
+        DeclareLaunchArgument('offboard_delay', default_value='8.0'),
+        DeclareLaunchArgument('lidar_noise', default_value='0.0'),
+        DeclareLaunchArgument('rear_blind_deg', default_value='0'),
+        DeclareLaunchArgument('indoor_mode', default_value='auto', choices=['auto', 'true', 'false'],
                               description='Use RF2O laser odometry in the port'),
         DeclareLaunchArgument('px4_sitl', default_value='false', choices=['true', 'false']),
         DeclareLaunchArgument('px4_dir', default_value=str(Path.home()/'PX4-Autopilot')),

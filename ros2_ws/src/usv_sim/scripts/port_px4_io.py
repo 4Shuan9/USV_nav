@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Route PX4 simulator actuator outputs to the two native Gazebo thrusters."""
+import signal
 import threading
-import time
 import xml.etree.ElementTree as ET
 
 from geometry_msgs.msg import Twist
@@ -12,6 +12,7 @@ from nav_msgs.msg import Odometry
 from px4_msgs.msg import VehicleCommand, VehicleLocalPosition, VehicleStatus
 import rclpy
 from rclpy.node import Node
+from rclpy.signals import SignalHandlerOptions
 from rclpy.qos import qos_profile_sensor_data
 
 
@@ -22,7 +23,6 @@ class PortIO(Node):
         if not boat:
             raise ValueError('A boat namespace is required')
         model = ET.parse(self.declare_parameter('model_file', '').value)
-        self.remove_turn_surge = boat == "monohull"
         self.limit = float(model.findtext('model/plugin[reverse_ratio]/limit'))
         self.transport = GazeboNode()
         self.outputs = [
@@ -34,7 +34,12 @@ class PortIO(Node):
         self.output_stamp = None
         self.last_odom = None
         self.status = None
+        self.indoor = self.declare_parameter('indoor', False).value
         self.position_valid = False
+        self.last_position = None
+        self.last_rf2o = None
+        if self.indoor:
+            self.create_subscription(Odometry, 'odom_rf2o', self.on_rf2o, qos_profile_sensor_data)
         self.armed_once = False
         self.last_arm_request = 0.
         prefix = '/port_sitl/fmu'
@@ -44,11 +49,9 @@ class PortIO(Node):
         self.create_subscription(VehicleLocalPosition, prefix+'/out/vehicle_local_position',
                                  self.on_position, qos_profile_sensor_data)
         self.last_command = None
-        self.command = Twist()
         self.transport.subscribe(Actuators, f'/{boat}/command/motor_speed', self.on_actuators)
         self.odom = self.create_publisher(Odometry, 'odom', 10)
         self.create_subscription(Odometry, 'px4_odom', self.on_odom, qos_profile_sensor_data)
-        self.commands = self.create_publisher(Twist, 'sitl_cmd_vel', 10)
         self.create_subscription(Twist, 'guarded_cmd_vel', self.on_command, 10)
         self.create_timer(.04, self.tick)
 
@@ -56,13 +59,17 @@ class PortIO(Node):
         self.status = msg
         self.armed_once |= msg.arming_state == VehicleStatus.ARMING_STATE_ARMED
 
+    def on_rf2o(self, msg):
+        self.last_rf2o = rclpy.time.Time.from_msg(msg.header.stamp)
+
     def on_position(self, msg):
-        self.position_valid = msg.xy_valid and msg.v_xy_valid and msg.xy_global
+        self.last_position = self.get_clock().now()
+        self.position_valid = msg.xy_valid and msg.v_xy_valid and (self.indoor or msg.xy_global)
 
     def arm_when_ready(self):
         # The hardware bridge stops its startup retries on entering Offboard.
         # GPS can become valid later in SITL. Retry a normal arm, never force it.
-        stamp = time.time()
+        stamp = self.get_clock().now().nanoseconds * 1e-9
         if (self.armed_once or not self.position_valid or self.status is None
                 or self.status.nav_state != VehicleStatus.NAVIGATION_STATE_OFFBOARD
                 or stamp-self.last_arm_request < 2.):
@@ -84,45 +91,50 @@ class PortIO(Node):
         msg.child_frame_id = self.get_namespace().strip('/') + '/base_link'
         self.odom.publish(msg)
 
-    def on_command(self, msg):
+    def on_command(self, _msg):
         self.last_command = self.get_clock().now()
-        self.command = msg
 
     def tick(self):
-        self.arm_when_ready()
         now = self.get_clock().now()
 
         def fresh(stamp, limit):
             return stamp is not None and 0 <= (now-stamp).nanoseconds < limit
 
-        enabled = fresh(self.last_command, 500_000_000) and fresh(self.last_odom, 500_000_000)
-        self.commands.publish(self.command if enabled else Twist())
+        located = (self.position_valid and fresh(self.last_position, 500_000_000)
+                   and (not self.indoor or fresh(self.last_rf2o, 500_000_000)))
+        if located:
+            self.arm_when_ready()
+        enabled = located and fresh(self.last_command, 500_000_000) and fresh(self.last_odom, 500_000_000)
         with self.lock:
-            armed = self.status is not None and self.status.arming_state == VehicleStatus.ARMING_STATE_ARMED
+            armed = (self.status is not None and self.position_valid
+                     and self.status.nav_state == VehicleStatus.NAVIGATION_STATE_OFFBOARD
+                     and self.status.arming_state == VehicleStatus.ARMING_STATE_ARMED)
             values = self.actuators if enabled and armed and fresh(self.output_stamp, 250_000_000) else ()
-        thrust = [
-            self.limit * (raw-550.)/450. if 100 <= raw <= 1000 else 0.
-            for raw in (tuple(values[:2]) + (0., 0.))[:2]
-        ]
-        if (len(values) >= 2 and all(100 <= raw <= 1000 for raw in values[:2])
-                and self.remove_turn_surge and abs(self.command.linear.x) < .01
-                and abs(self.command.angular.z) >= .01):
-            # The legacy command bridge adds forward bias during a pure turn.
-            # Preserve PX4 differential thrust while cancelling that surge in SITL.
-            common = sum(thrust)/2
-            thrust = [value-common for value in thrust]
+        # Forward only complete, valid actuator pairs from PX4. No hull overrides.
+        thrust = [0., 0.]
+        if len(values) >= 2 and all(100 <= raw <= 1000 for raw in values[:2]):
+            thrust = [self.limit * (raw-550.)/450. for raw in values[:2]]
         for output, command in zip(self.outputs, thrust):
             output.publish(Double(data=command))
 
 
-
 if __name__ == '__main__':
-    rclpy.init()
+    # Finish the current DDS callback before dismantling ROS and Gazebo I/O.
+    stopping = False
+
+    def request_stop(_signum, _frame):
+        global stopping
+        stopping = True
+
+    signal.signal(signal.SIGINT, request_stop)
+    signal.signal(signal.SIGTERM, request_stop)
+    rclpy.init(signal_handler_options=SignalHandlerOptions.NO)
     node = PortIO()
     try:
-        rclpy.spin(node)
-    except (KeyboardInterrupt, rclpy.executors.ExternalShutdownException):
-        pass
+        while not stopping and rclpy.ok():
+            rclpy.spin_once(node, timeout_sec=0.05)
     finally:
+        for output in node.outputs:
+            output.publish(Double(data=0.))
         node.destroy_node()
         rclpy.try_shutdown()

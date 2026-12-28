@@ -4,6 +4,10 @@
 #include <px4_msgs/msg/vehicle_command.hpp>
 #include <px4_msgs/msg/offboard_control_mode.hpp>
 #include <px4_msgs/msg/trajectory_setpoint.hpp>
+#include <px4_msgs/msg/actuator_motors.hpp>
+#include <nav_msgs/msg/odometry.hpp>
+#include <rclcpp/create_timer.hpp>
+#include <cmath>
 #include <csignal>
 #include <thread>
 #include <chrono>
@@ -28,24 +32,39 @@ public:
 
         // --- 3. 订阅者与发布者初始化 ---
         cmd_vel_sub_ = this->create_subscription<geometry_msgs::msg::Twist>(
-            "/cmd_vel", 10, std::bind(&CmdVelToPx4::cmdVelCallback, this, std::placeholders::_1));
+            "/cmd_vel", 1, std::bind(&CmdVelToPx4::cmdVelCallback, this, std::placeholders::_1));
             
         vehicle_status_sub_ = this->create_subscription<px4_msgs::msg::VehicleStatus>(
             "/fmu/out/vehicle_status", qos, std::bind(&CmdVelToPx4::vehicleStatusCallback, this, std::placeholders::_1));
 
         vehicle_command_pub_ = this->create_publisher<px4_msgs::msg::VehicleCommand>("/fmu/in/vehicle_command", 10);
         offboard_control_mode_pub_ = this->create_publisher<px4_msgs::msg::OffboardControlMode>("/fmu/in/offboard_control_mode", 10);
-        trajectory_setpoint_pub_ = this->create_publisher<px4_msgs::msg::TrajectorySetpoint>("/fmu/in/trajectory_setpoint", 10);
+        if (differential_) {
+            motors_pub_ = create_publisher<Motors>("/fmu/in/actuator_motors", 1);
+            odom_sub_ = create_subscription<nav_msgs::msg::Odometry>(
+                "drive_odom", rclcpp::SensorDataQoS().keep_last(1),
+                [this](nav_msgs::msg::Odometry::ConstSharedPtr msg) {
+                    surge_ = msg->twist.twist.linear.x;
+                    yaw_rate_ = msg->twist.twist.angular.z;
+                    last_odom_ = now().nanoseconds();
+                });
+        } else {
+            trajectory_setpoint_pub_ = create_publisher<px4_msgs::msg::TrajectorySetpoint>(
+                "/fmu/in/trajectory_setpoint", 1);
+        }
 
-        // --- 4. 定时器初始化 ---
-        control_timer_ = this->create_wall_timer(100ms, std::bind(&CmdVelToPx4::controlLoop, this));
-        state_timer_ = this->create_wall_timer(1000ms, std::bind(&CmdVelToPx4::stateGuardLoop, this));
+        // ROS time follows Gazebo in SITL and system time on hardware.
+        control_timer_ = rclcpp::create_timer(this, get_clock(), differential_ ? 40ms : 100ms,
+            std::bind(&CmdVelToPx4::controlLoop, this));
+        state_timer_ = rclcpp::create_timer(this, get_clock(), 1000ms,
+            std::bind(&CmdVelToPx4::stateGuardLoop, this));
 
         // --- 5. 动态调参回调绑定 ---
         param_sub_ = this->add_on_set_parameters_callback(
             std::bind(&CmdVelToPx4::parametersCallback, this, std::placeholders::_1));
 
-        RCLCPP_INFO(this->get_logger(), "\033[1;32m[INIT] Nav2_To_PX4 Offboard Bridge Started. Waiting for commands...\033[0m");
+        RCLCPP_INFO(get_logger(), "Offboard bridge: %s, command timeout %.2f s",
+                    differential_ ? "direct reversible motors" : "legacy velocity", timeout_);
     }
 
     // --- 紧急制动接口 ---
@@ -59,6 +78,14 @@ public:
     }
 
 private:
+    using Motors = px4_msgs::msg::ActuatorMotors;
+    bool differential_{false};
+    int64_t last_cmd_{-1}, last_odom_{-1}, last_tick_{-1}, last_status_{-1};
+    double timeout_, turn_bias_, surge_{0}, yaw_rate_{0};
+    double limit_, dead_, reverse_, span_, mass_, inertia_, xu_, xuu_, nr_, nrr_;
+    rclcpp::Publisher<Motors>::SharedPtr motors_pub_;
+    rclcpp::Subscription<nav_msgs::msg::Odometry>::SharedPtr odom_sub_;
+
     // --- 状态标志位 ---
     uint8_t nav_state_{0};
     uint8_t arming_state_{0};
@@ -94,6 +121,35 @@ private:
     // --- 内部方法：声明并初始化参数 ---
     void declareParameters()
     {
+        rcl_interfaces::msg::ParameterDescriptor fixed;
+        fixed.read_only = true;
+        differential_ = declare_parameter("differential_drive", false, fixed);
+        timeout_ = declare_parameter("cmd_timeout", 0.5, fixed);
+        turn_bias_ = declare_parameter("turn_surge_bias", 0.15, fixed);
+        if (!std::isfinite(timeout_) || timeout_ <= 0 ||
+            !std::isfinite(turn_bias_) || turn_bias_ < 0) {
+            throw std::invalid_argument("Invalid command timeout or turn bias");
+        }
+        if (differential_) {
+            auto positive = [&](const char *name) {
+                double value = declare_parameter(name, 0.0, fixed);
+                if (!std::isfinite(value) || value <= 0)
+                    throw std::invalid_argument(std::string("Invalid drive parameter: ") + name);
+                return value;
+            };
+            limit_ = positive("thrust_limit");
+            dead_ = declare_parameter("thrust_deadband", 0.0, fixed);
+            reverse_ = positive("reverse_ratio");
+            span_ = positive("motor_span");
+            mass_ = positive("effective_mass");
+            inertia_ = positive("effective_inertia");
+            xu_ = positive("drag_x");
+            xuu_ = positive("drag_xx");
+            nr_ = positive("drag_r");
+            nrr_ = positive("drag_rr");
+            if (!(dead_ >= 0 && dead_ < limit_ && reverse_ <= 1))
+                throw std::invalid_argument("Invalid thrust curve");
+        }
         this->declare_parameter("alpha", 0.85);
         this->declare_parameter("coeff_x", 3.5);
         this->declare_parameter("coeff_y", 0.3);
@@ -136,7 +192,7 @@ private:
             else if (param.get_name() == "accel_limit_y") accel_limit_y_ = param.as_double();
             else if (param.get_name() == "left_feedforward") left_feedforward_ = param.as_double();
             
-            RCLCPP_INFO(this->get_logger(), "Parameter updated: %s = %f", param.get_name().c_str(), param.as_double());
+            RCLCPP_INFO(get_logger(), "Parameter updated: %s", param.get_name().c_str());
         }
         return result;
     }
@@ -144,6 +200,7 @@ private:
     // --- 回调：状态更新 ---
     void vehicleStatusCallback(const px4_msgs::msg::VehicleStatus::SharedPtr msg)
     {
+        last_status_ = now().nanoseconds();
         nav_state_ = msg->nav_state;
         arming_state_ = msg->arming_state;
         if (nav_state_ == px4_msgs::msg::VehicleStatus::NAVIGATION_STATE_OFFBOARD) {
@@ -154,6 +211,21 @@ private:
     // --- 回调：速度指令处理 ---
     void cmdVelCallback(const geometry_msgs::msg::Twist::SharedPtr msg)
     {
+        const auto stamp = now().nanoseconds();
+        if (!fresh(stamp, last_cmd_)) resetMotion();
+        last_cmd_ = stamp;
+        if (!std::isfinite(msg->linear.x) || !std::isfinite(msg->angular.z) ||
+            (msg->linear.x == 0.0 && msg->angular.z == 0.0)) {
+            resetMotion();
+            return;
+        }
+        if (differential_) {
+            // Body FLU setpoints, in m/s and rad/s. Never mix yaw into surge.
+            target_vx_ = std::clamp(msg->linear.x, -max_vel_x_, max_vel_x_);
+            target_vy_ = std::clamp(msg->angular.z, -max_vel_y_, max_vel_y_);
+            return;
+        }
+
         // 1. 滤波处理
         filtered_raw_vx_ = alpha_ * msg->linear.x + (1.0 - alpha_) * filtered_raw_vx_;
         filtered_raw_vy_ = alpha_ * (-msg->angular.z) + (1.0 - alpha_) * filtered_raw_vy_;
@@ -168,7 +240,7 @@ private:
 
         // 4. 原地旋转差速保护
         if (std::abs(raw_vy) > 0.01 && std::abs(raw_vx) < 0.01) {
-            raw_vx = 0.15; 
+            raw_vx = turn_bias_;
         }
 
         // 5. 应用最低启动速度 (解决微调过猛问题)
@@ -204,30 +276,93 @@ private:
         return current;
     }
 
-    // --- 任务：10Hz 控制主循环 ---
+    bool fresh(int64_t stamp, int64_t previous) const
+    {
+        return previous >= 0 && stamp >= previous && (stamp - previous) * 1e-9 < timeout_;
+    }
+
+    void resetMotion()
+    {
+        current_vx_ = current_vy_ = target_vx_ = target_vy_ = 0;
+        filtered_raw_vx_ = filtered_raw_vy_ = 0;
+    }
+
+    float motorCommand(double force) const
+    {
+        // Invert the propeller curve before PX4. Unused channels remain disarmed.
+        if (std::abs(force) < 0.005) return 0.f;
+        double active = force < 0 ? -force / reverse_ : force;
+        return std::copysign(std::min(1., (dead_ + (1 - dead_/limit_) * active) / limit_), force);
+    }
+
+    void publishDrive(int64_t stamp)
+    {
+        Motors msg{};
+        msg.timestamp = msg.timestamp_sample = stamp / 1000;
+        msg.reversible_flags = 3;
+        msg.control.fill(NAN);
+        double common = 0, diff = 0;
+        if (current_vx_ != 0 || current_vy_ != 0) {
+            // Drag feedforward and PX4 body-rate feedback. Reserve symmetric
+            // yaw authority so saturation cannot introduce forward thrust.
+            double u = current_vx_, r = current_vy_;
+            // Fade out surge feedback near rest: noisy GNSS velocity must not
+            // command translation during a pivot. Retain braking at speed.
+            constexpr double approach = 0.08;  // m/s
+            double weight = std::min(1., std::abs(u)/approach);
+            double error = u - surge_;
+            double correction = error - (1 - weight*weight)*std::clamp(error, -0.04, 0.04);
+            double force = (xu_ + xuu_*std::abs(u))*u + 1.6*mass_*correction;
+            double moment = (nr_ + nrr_*std::abs(r))*r + 2.0*inertia_*(r - yaw_rate_);
+            double back = limit_*reverse_;
+            diff = std::clamp(moment/span_, -back, back);
+            common = std::clamp(force/2, -back + std::abs(diff), limit_ - std::abs(diff));
+        }
+        msg.control[0] = motorCommand(common - diff);
+        msg.control[1] = motorCommand(common + diff);
+        motors_pub_->publish(msg);
+    }
+
+    // --- 控制主循环 ---
     void controlLoop()
     {
         // 维持心跳
         px4_msgs::msg::OffboardControlMode mode_msg;
         mode_msg.position = false;
-        mode_msg.velocity = true;
+        mode_msg.velocity = !differential_;
+        mode_msg.direct_actuator = differential_;
         mode_msg.acceleration = false;
         mode_msg.attitude = false;
         mode_msg.body_rate = false;
-        mode_msg.timestamp = this->get_clock()->now().nanoseconds() / 1000;
+        const auto stamp = now().nanoseconds();
+        mode_msg.timestamp = stamp / 1000;
         offboard_control_mode_pub_->publish(mode_msg);
 
         // 加速度限制处理
-        double dt = 0.1; // 10Hz
+        const double dt = last_tick_ < 0 ? 0.0 :
+            std::clamp((stamp - last_tick_) * 1e-9, 0., 0.2);
+        if (stamp < last_tick_ || !fresh(stamp, last_cmd_) ||
+            (differential_ && (!fresh(stamp, last_odom_) || last_status_ < 0 ||
+             stamp < last_status_ || stamp - last_status_ > 1500000000 ||
+             !std::isfinite(surge_) ||
+             !std::isfinite(yaw_rate_) || nav_state_ != px4_msgs::msg::VehicleStatus::NAVIGATION_STATE_OFFBOARD ||
+             arming_state_ != px4_msgs::msg::VehicleStatus::ARMING_STATE_ARMED))) {
+            resetMotion();
+        }
+        last_tick_ = stamp;
         double max_dv_x = accel_limit_x_ * dt;
         double max_dv_y = accel_limit_y_ * dt;
 
         current_vx_ = smoothVelocity(current_vx_, target_vx_, max_dv_x);
         current_vy_ = smoothVelocity(current_vy_, target_vy_, max_dv_y);
 
+        if (differential_) {
+            publishDrive(stamp);
+            return;
+        }
         // 发布设定点
         px4_msgs::msg::TrajectorySetpoint setpoint;
-        setpoint.timestamp = this->get_clock()->now().nanoseconds() / 1000;
+        setpoint.timestamp = stamp / 1000;
         setpoint.velocity[0] = current_vx_;
         setpoint.velocity[1] = current_vy_;
         setpoint.velocity[2] = 0.0;

@@ -44,7 +44,7 @@ def add_px4_sensors(world, model, boat):
                       name=f'gz::sim::systems::{system}')
 
 
-def sitl_actions(folder, boat, model_file, px4_dir, port):
+def sitl_actions(folder, boat, model_file, px4_dir, port, indoor, offboard_delay):
     build = Path(px4_dir).expanduser().resolve() / 'build' / 'px4_sitl_default'
     agent = shutil.which('MicroXRCEAgent')
     if not (build/'bin/px4').is_file() or not agent:
@@ -62,27 +62,51 @@ def sitl_actions(folder, boat, model_file, px4_dir, port):
         'PX4_PARAM_SIM_GZ_EC_FUNC2': '102', 'PX4_PARAM_SIM_GZ_EC_MIN1': '100',
         'PX4_PARAM_SIM_GZ_EC_MIN2': '100', 'PX4_PARAM_SIM_GZ_EC_MAX1': '1000',
         'PX4_PARAM_SIM_GZ_EC_MAX2': '1000',
-        'PX4_PARAM_GND_THR_CRUISE': '0.22',
-        'PX4_PARAM_GND_SPEED_I': '0.25', 'PX4_PARAM_GND_SPEED_P': '0.75', 'PX4_PARAM_COM_DISARM_PRFLT': '-1',
+        'PX4_PARAM_COM_DISARM_PRFLT': '-1',
     }
+    if indoor:
+        # Horizontal EV position + body velocity. Barometric height, magnetic heading.
+        env.update(PX4_PARAM_EKF2_GPS_CTRL='0', PX4_PARAM_EKF2_EV_CTRL='5',
+                   PX4_PARAM_EKF2_HGT_REF='0', PX4_PARAM_SYS_HAS_GPS='0')
     odometry = Node(package='usv_core', executable='px4_to_nav2',
-                    parameters=[{'use_sim_time': True}],
+                    parameters=[{'use_sim_time': True, 'base_height': 0.0}],
                     remappings=[('/fmu/out/vehicle_odometry', '/port_sitl/fmu/out/vehicle_odometry'),
                                 ('/odom', f'/{boat}/px4_odom'), ('/tf', f'/{boat}/px4_raw_tf')])
+    # Derive controller parameters from the active hull, including harbor scaling.
+    model = ET.parse(model_file).find('model')
+    motor = model.find('plugin[reverse_ratio]')
+    hydro = model.find('plugin[xU]')
+    body = model.find("link[@name='base_link']/inertial")
+
+    def offset(side):
+        return float(model.findtext(f"link[@name='motor_{side}_link']/pose").split()[1])
+
+    drive = {
+        'use_sim_time': True, 'differential_drive': True,
+        'max_vel_x': .75, 'max_vel_y': .42, 'accel_limit_x': .35, 'accel_limit_y': .65,
+        'motor_span': offset('port') - offset('stbd'),
+        'thrust_limit': float(motor.findtext('limit')),
+        'thrust_deadband': float(motor.findtext('deadband')),
+        'reverse_ratio': float(motor.findtext('reverse_ratio')),
+        'effective_mass': sum(float(link.findtext('inertial/mass')) for link in model.findall('link'))
+                          + float(body.findtext('fluid_added_mass/xx')),
+        'effective_inertia': float(body.findtext('inertia/izz')) + float(body.findtext('fluid_added_mass/rr')),
+        'drag_x': -float(hydro.findtext('xU')), 'drag_xx': -float(hydro.findtext('xUabsU')),
+        'drag_r': -float(hydro.findtext('nR')), 'drag_rr': -float(hydro.findtext('nRabsR')),
+    }
     command = Node(package='usv_core', executable='cmd_vel_to_px4',
-                   parameters=[{'use_sim_time': True, 'coeff_x': 1.0,
-                                'min_vel_x': 0.0, 'min_vel_y': .015,
-                                'max_vel_x': .75, 'coeff_y': .75}],
-                   remappings=[('/cmd_vel', f'/{boat}/sitl_cmd_vel'),
+                   parameters=[drive],
+                   remappings=[('/cmd_vel', f'/{boat}/guarded_cmd_vel'),
+                               ('drive_odom', f'/{boat}/px4_odom'),
                                ('/fmu/out/vehicle_status', '/port_sitl/fmu/out/vehicle_status_v1'),
                                *[(f'/fmu/in/{key}', f'/port_sitl/fmu/in/{key}')
                                  for key in ('vehicle_command', 'offboard_control_mode',
-                                             'trajectory_setpoint')]])
+                                             'actuator_motors')]])
     adapter = Node(package='usv_sim', executable='port_px4_io.py', namespace=boat,
-                   parameters=[{'use_sim_time': True, 'model_file': str(model_file)}],
+                   parameters=[{'use_sim_time': True, 'model_file': str(model_file), 'indoor': indoor}],
                    output='screen')
     return [ExecuteProcess(cmd=[agent, 'udp4', '-p', str(port)], output='screen'),
             ExecuteProcess(cmd=[str(build/'bin/px4'), '-d', '-i', '0', '-w', str(root),
                                 str(build/'etc')],
                            cwd=str(root), additional_env=env, output='screen'),
-            odometry, adapter, TimerAction(period=8., actions=[command])]
+            odometry, adapter, TimerAction(period=offboard_delay, actions=[command])]

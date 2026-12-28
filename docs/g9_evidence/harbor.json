@@ -1,0 +1,192 @@
+[
+  {
+    "boat": "catamaran",
+    "mode": "rf2o",
+    "guard": true,
+    "lidar_noise": 0.0,
+    "rear_blind_deg": 0.0,
+    "scan_samples": 720,
+    "waypoints": 3,
+    "seconds": 24.15,
+    "odom": [
+      5.1655,
+      0.3012
+    ],
+    "truth": [
+      5.1088,
+      0.7707
+    ],
+    "cancelled": true,
+    "max_residual_N": 0.096
+  },
+  {
+    "boat": "monohull",
+    "mode": "rf2o",
+    "guard": true,
+    "lidar_noise": 0.0,
+    "rear_blind_deg": 0.0,
+    "scan_samples": 720,
+    "waypoints": 3,
+    "seconds": 23.35,
+    "odom": [
+      5.1489,
+      0.2959
+    ],
+    "truth": [
+      5.0672,
+      0.8415
+    ],
+    "cancelled": true,
+    "max_residual_N": 0.0925
+  },
+  {
+    "boat": "catamaran",
+    "mode": "sitl",
+    "guard": true,
+    "lidar_noise": 0.0,
+    "rear_blind_deg": 0.0,
+    "scan_samples": 720,
+    "ekf": {
+      "ev_pos": false,
+      "ev_vel": false,
+      "gnss_pos": true,
+      "gnss_vel": true,
+      "mag": true
+    },
+    "waypoints": 3,
+    "seconds": 27.7,
+    "odom": [
+      5.079,
+      0.227
+    ],
+    "truth": [
+      5.0416,
+      0.2672
+    ],
+    "cancelled": true,
+    "max_residual_N": 0.0962
+  },
+  {
+    "boat": "monohull",
+    "mode": "sitl",
+    "guard": true,
+    "lidar_noise": 0.0,
+    "rear_blind_deg": 0.0,
+    "scan_samples": 720,
+    "ekf": {
+      "ev_pos": false,
+      "ev_vel": false,
+      "gnss_pos": true,
+      "gnss_vel": true,
+      "mag": true
+    },
+    "waypoints": 3,
+    "seconds": 43.4,
+    "odom": [
+      5.112,
+      0.2591
+    ],
+    "truth": [
+      5.1268,
+      0.3017
+    ],
+    "cancelled": true,
+    "max_residual_N": 0.0975
+  },
+  {
+    "boat": "catamaran",
+    "mode": "indoor",
+    "guard": true,
+    "lidar_noise": 0.0,
+    "rear_blind_deg": 0.0,
+    "scan_samples": 720,
+    "ekf": {
+      "ev_pos": true,
+      "ev_vel": true,
+      "gnss_pos": false,
+      "gnss_vel": false,
+      "mag": true
+    },
+    "waypoints": 3,
+    "seconds": 27.55,
+    "odom": [
+      4.9597,
+      0.334
+    ],
+    "truth": [
+      4.9596,
+      0.3334
+    ],
+    "cancelled": true,
+    "max_residual_N": 0.0993
+  },
+  {
+    "boat": "monohull",
+    "mode": "indoor",
+    "guard": true,
+    "lidar_noise": 0.0,
+    "rear_blind_deg": 0.0,
+    "scan_samples": 720,
+    "ekf": {
+      "ev_pos": true,
+      "ev_vel": true,
+      "gnss_pos": false,
+      "gnss_vel": false,
+      "mag": true
+    },
+    "waypoints": 3,
+    "seconds": 41.3,
+    "odom": [
+      4.9619,
+      0.3372
+    ],
+    "truth": [
+      4.9631,
+      0.3365
+    ],
+    "cancelled": true,
+    "max_residual_N": 0.0995
+  },
+  {
+    "boat": "catamaran",
+    "mode": "rf2o",
+    "guard": false,
+    "lidar_noise": 0.015,
+    "rear_blind_deg": 20.0,
+    "scan_samples": 680,
+    "action": "navigate_through_poses",
+    "waypoints": 3,
+    "seconds": 18.32,
+    "odom": [
+      5.2304,
+      0.308
+    ],
+    "truth": [
+      5.1561,
+      0.5954
+    ],
+    "cancelled": true,
+    "max_residual_N": 0.0927
+  },
+  {
+    "boat": "monohull",
+    "mode": "rf2o",
+    "guard": false,
+    "lidar_noise": 0.015,
+    "rear_blind_deg": 20.0,
+    "scan_samples": 680,
+    "action": "navigate_through_poses",
+    "waypoints": 3,
+    "seconds": 18.79,
+    "odom": [
+      5.2555,
+      0.3283
+    ],
+    "truth": [
+      5.1594,
+      0.7086
+    ],
+    "cancelled": true,
+    "max_residual_N": 0.0922
+  }
+]

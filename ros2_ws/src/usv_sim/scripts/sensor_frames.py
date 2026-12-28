@@ -1,12 +1,13 @@
 #!/usr/bin/python3
 """Publish base and sensor transforms and an RViz overlay from the active scene."""
 import math
+import signal
 import sys
 import xml.etree.ElementTree as ET
 
 import rclpy
 from rclpy.node import Node
-from rclpy.executors import ExternalShutdownException
+from rclpy.signals import SignalHandlerOptions
 from rclpy.qos import qos_profile_sensor_data, QoSProfile, DurabilityPolicy
 from rclpy.utilities import remove_ros_args
 from geometry_msgs.msg import Point, TransformStamped
@@ -147,12 +148,20 @@ class Frames(Node):
 
 
 if __name__ == '__main__':
-    rclpy.init()
+    # Let an in-flight scan/odometry callback finish before closing DDS.
+    stopping = False
+
+    def request_stop(_signum, _frame):
+        global stopping
+        stopping = True
+
+    signal.signal(signal.SIGINT, request_stop)
+    signal.signal(signal.SIGTERM, request_stop)
+    rclpy.init(signal_handler_options=SignalHandlerOptions.NO)
     node = Frames(remove_ros_args(sys.argv)[1])
     try:
-        rclpy.spin(node)
-    except (KeyboardInterrupt, ExternalShutdownException):
-        pass
+        while not stopping and rclpy.ok():
+            rclpy.spin_once(node, timeout_sec=0.05)
     finally:
         node.destroy_node()
         rclpy.try_shutdown()

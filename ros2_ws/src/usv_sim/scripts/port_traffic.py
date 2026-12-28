@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Port-only crossing aid using simulated traffic odometry (not lidar tracking)."""
 import math
+import signal
 import rclpy
 from geometry_msgs.msg import Point, Twist
 from nav_msgs.msg import Odometry
 from rclpy.node import Node
-from rclpy.executors import ExternalShutdownException
+from rclpy.signals import SignalHandlerOptions
 from rclpy.qos import qos_profile_sensor_data
 from visualization_msgs.msg import Marker, MarkerArray
 
@@ -49,10 +50,12 @@ class Traffic(Node):
             spec = self.declare_parameter(name, [0.]*7).value
             self.sizes[name] = spec[:2]
             self.routes.append(lane(i, spec))
+        self.enabled = self.declare_parameter('enabled', True).value
+        own_topic = self.declare_parameter('own_topic', 'odom').value
         self.tracks = {}
         self.hold = None
         for name in ['own', *self.sizes]:
-            topic = 'odom' if name == 'own' else f'/{name}/odom'
+            topic = own_topic if name == 'own' else f'/{name}/odom'
             self.create_subscription(Odometry, topic, lambda msg, k=name: self.observe(k, msg),
                                      qos_profile_sensor_data)
         self.out = self.create_publisher(Twist, 'guarded_cmd_vel', 1)
@@ -84,6 +87,14 @@ class Traffic(Node):
         yaw = math.atan2(2*(q.w*q.z+q.x*q.y), 1-2*(q.y*q.y+q.z*q.z))
         speed = cmd.linear.x
         if abs(speed) < .01:
+            if abs(cmd.angular.z) < .01:
+                return None
+            for name, size in self.sizes.items():
+                _, pose, vx, vy = self.tracks[name]
+                gap = closest(pose.position.x-own.position.x, pose.position.y-own.position.y,
+                              vx, vy, 1.5)
+                if gap < self.radius + .5*math.hypot(*size) + .15:
+                    return name
             return None
         # Test the intended crossing, even when Nav2 has slowed behind an obstacle.
         speed = math.copysign(max(.55, abs(speed)), speed)
@@ -103,7 +114,7 @@ class Traffic(Node):
         return None
 
     def command(self, cmd):
-        reason = self.conflict(cmd)
+        reason = self.conflict(cmd) if self.enabled else None
         if reason != self.hold:
             self.get_logger().info('Yield: '+reason if reason else 'Crossing clear')
             self.hold = reason
@@ -131,15 +142,19 @@ class Traffic(Node):
 
 
 if __name__ == '__main__':
-    rclpy.init()
+    stopping = False
+
+    def request_stop(_signum, _frame):
+        global stopping
+        stopping = True
+
+    signal.signal(signal.SIGINT, request_stop)
+    signal.signal(signal.SIGTERM, request_stop)
+    rclpy.init(signal_handler_options=SignalHandlerOptions.NO)
     node = Traffic()
     try:
-        rclpy.spin(node)
-    except (KeyboardInterrupt, ExternalShutdownException):
-        pass
-    except RuntimeError:
-        if rclpy.ok():
-            raise
+        while not stopping and rclpy.ok():
+            rclpy.spin_once(node, timeout_sec=0.05)
     finally:
         node.destroy_node()
         rclpy.try_shutdown()

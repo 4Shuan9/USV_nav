@@ -982,8 +982,9 @@
       <zW>-112</zW>
       <kP>-3</kP>
       <mQ>-5</mQ>
-      <nR>-0.72</nR>
-      <nRabsR>-0.51</nRabsR>
+      <!-- Preserve yaw resistance near 0.35 rad/s at harbor scale. -->
+      <nR>-0.40</nR>
+      <nRabsR>-1.10</nRabsR>
     </plugin>
     <plugin filename="libusv_thruster_response.so" name="usv::ThrusterResponse">
       <tau>0.13</tau>

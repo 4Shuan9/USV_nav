@@ -1,4 +1,5 @@
 import os
+from nav2_common.launch import RewrittenYaml
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
 from launch.actions import IncludeLaunchDescription, DeclareLaunchArgument
@@ -35,9 +36,9 @@ def generate_launch_description():
     declare_bt_xml_cmd = DeclareLaunchArgument(
         'default_nav_to_pose_bt_xml', default_value=default_bt_xml_file, description='Full path to the behavior tree xml file to use')
 
-    # 🌟 核心修复：将多点导航默认文件也指向你的 usv_mapless_bt.xml
+    through_tree = os.path.join(usv_core_dir, "config", "usv_mapless_through.xml")
     declare_nav_through_poses_bt_xml_cmd = DeclareLaunchArgument(
-        'default_nav_through_poses_bt_xml', default_value=default_bt_xml_file, description='Full path to the behavior tree xml file to use for navigate through poses')
+        'default_nav_through_poses_bt_xml', default_value=through_tree, description='Full path to the behavior tree xml file to use for navigate through poses')
 
     # 4. 启动 Nav2 导航栈
     nav2_cmd = IncludeLaunchDescription(
@@ -46,11 +47,13 @@ def generate_launch_description():
         ),
         launch_arguments={
             'use_sim_time': use_sim_time,
-            'params_file': params_file,
+            'params_file': RewrittenYaml(
+                source_file=params_file,
+                param_rewrites={
+                    'default_nav_to_pose_bt_xml': default_nav_to_pose_bt_xml,
+                    'default_nav_through_poses_bt_xml': default_nav_through_poses_bt_xml,
+                }),
             'autostart': autostart,
-            'default_nav_to_pose_bt_xml': default_nav_to_pose_bt_xml,
-            # 🌟 核心修复：将参数向下传递给官方 launch，彻底阻断其加载默认包含 spin 的 XML
-            'default_nav_through_poses_bt_xml': default_nav_through_poses_bt_xml
         }.items()
     )
 

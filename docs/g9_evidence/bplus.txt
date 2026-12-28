@@ -1,0 +1,2 @@
+catamaran_750 speed=0.600 m/s coast8=0.832 m radius=0.752 m yaw=36.85 deg/s arc=1103.9 deg zig=7 reverse=-0.388 m/s tilt=0.47 deg
+monohull_750 speed=0.600 m/s coast8=0.733 m radius=0.844 m yaw=37.06 deg/s arc=1110.3 deg zig=7 reverse=-0.431 m/s tilt=0.44 deg

@@ -20,9 +20,10 @@ def generate_launch_description():
     indoor_mode = LaunchConfiguration('indoor_mode')
     # ============================================
 
-    # 1. MicroXRCEAgent (带启动前清理)
+    # 1. MicroXRCEAgent
     micrortps_agent = ExecuteProcess(
-        cmd=['sh', '-c', 'pkill -x MicroXRCEAgent || true; MicroXRCEAgent serial --dev /dev/ttyS7 -b 1500000'],
+        cmd=['MicroXRCEAgent', 'serial', '--dev', LaunchConfiguration('serial_device'),
+             '-b', LaunchConfiguration('serial_baud')],
         output='screen',
         name='micro_xrce_agent'
     )
@@ -91,6 +92,8 @@ def generate_launch_description():
     # 构建并返回 Launch 描述
     ld = LaunchDescription()
     ld.add_action(indoor_mode_arg)
+    ld.add_action(DeclareLaunchArgument('serial_device', default_value='/dev/ttyS7'))
+    ld.add_action(DeclareLaunchArgument('serial_baud', default_value='1500000'))
     ld.add_action(micrortps_agent)
     ld.add_action(lidar_node)
     ld.add_action(lidar_watchdog_node)  # 加入看门狗

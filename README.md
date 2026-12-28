@@ -15,9 +15,9 @@ Mapless autonomous navigation for an unmanned surface vehicle using ROS 2 Humble
 | ROS and navigation | ROS 2 Humble, Nav2 1.1.20, RViz2 |
 | Harbor simulation | Gazebo Harmonic (gz-sim 8), ros_gzharmonic_bridge |
 | Indoor localization | rf2o_laser_odometry |
-| Outdoor SITL | PX4 v1.16.2, Micro XRCE-DDS Agent 2.4.3, matching px4_msgs |
+| Indoor / outdoor SITL | PX4 v1.16.2, Micro XRCE-DDS Agent 2.4.3, matching px4_msgs |
 
-See the [release guide](docs/USV_SIM_FREEZE.md) for dependency revisions, the tested PX4 patch and acceptance records.
+See the [release guide](docs/USV_SIM_FREEZE.md) for dependency revisions, the stock PX4 build and acceptance records.
 
 ## Quick start
 
@@ -44,6 +44,10 @@ ros2 launch usv_sim port.launch.py boat:=catamaran indoor_mode:=true
 # Outdoor mode with PX4 GPS odometry and simulated thrusters
 ROS_DOMAIN_ID=116 GZ_PARTITION=usv_port_sitl \
   ros2 launch usv_sim port.launch.py boat:=monohull px4_sitl:=true
+
+# Indoor PX4 EKF2 with rf2o external position and velocity
+ROS_DOMAIN_ID=116 GZ_PARTITION=usv_port_sitl \
+  ros2 launch usv_sim port.launch.py boat:=monohull px4_sitl:=true indoor_mode:=true
 ```
 
 For SITL, the launch expects a PX4 build under `~/PX4-Autopilot` by default. Pass `px4_dir:=/path/to/PX4-Autopilot` for a different installation. Use **Nav2 Goal** for a single target or the **Navigation 2** panel to send multiple waypoints.
@@ -63,7 +67,7 @@ ros2 launch usv_core usv_nav2.launch.py
 rviz2 -d "$(ros2 pkg prefix --share usv_core)/rviz2/usv_nav2_config.rviz"
 ```
 
-The onboard Nav2 parameter file contains the OrangePi behavior-tree path. Check that path when deploying to a different host.
+The onboard launch resolves both behavior trees from the installed package. Override `serial_device` and `serial_baud` as needed. The hardware bridge defaults to velocity commands. Only the harbor SITL launch selects reversible differential actuator control. Validate on hardware before deployment.
 
 ## Repository layout
 

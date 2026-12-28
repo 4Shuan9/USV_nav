@@ -1,6 +1,7 @@
 #!/usr/bin/python3
 """Surge and yaw-rate PI control for the B+ differential thrust models."""
 import math
+import signal
 from pathlib import Path
 import xml.etree.ElementTree as ET
 
@@ -9,7 +10,7 @@ from geometry_msgs.msg import Twist
 from nav_msgs.msg import Odometry
 import rclpy
 from rclpy.node import Node
-from rclpy.executors import ExternalShutdownException
+from rclpy.signals import SignalHandlerOptions
 from rclpy.qos import qos_profile_sensor_data
 from std_msgs.msg import Float64
 
@@ -34,6 +35,8 @@ class Drive:
         mass = sum(float(link.findtext('inertial/mass')) for link in model.findall('link'))
         self.mass = mass + float(body.findtext('fluid_added_mass/xx'))
         self.inertia = float(body.findtext('inertia/izz')) + float(body.findtext('fluid_added_mass/rr'))
+        self.max_ix = .4*self.limit
+        self.max_ir = .2*self.limit*self.span
         self.reset()
 
     def reset(self):
@@ -60,9 +63,9 @@ class Drive:
         common = clamp(force/2, lo+abs(diff), hi-abs(diff))
         # Integrate only when the error does not push further into saturation.
         if (force-2*common)*eu <= 1e-9:
-            self.ix = clamp(self.ix + dt*1.6*self.mass*eu, -2., 2.)
+            self.ix = clamp(self.ix + dt*1.6*self.mass*eu, -self.max_ix, self.max_ix)
         if (moment-self.span*diff)*er <= 1e-9:
-            self.ir = clamp(self.ir + dt*3.2*self.inertia*er, -.4, .4)
+            self.ir = clamp(self.ir + dt*3.2*self.inertia*er, -self.max_ir, self.max_ir)
         return self.command(common-diff), self.command(common+diff)
 
 
@@ -88,6 +91,9 @@ class VelocityController(Node):
 
     def command(self, msg):
         u, r = msg.linear.x, msg.angular.z
+        if u == 0 and r == 0:
+            self.targets = None
+            return
         self.targets = ((self.seconds(), clamp(u, -.5, .75), clamp(r, -.85, .85))
                         if math.isfinite(u) and math.isfinite(r) else None)
 
@@ -117,12 +123,19 @@ class VelocityController(Node):
 
 
 if __name__ == '__main__':
-    rclpy.init()
+    stopping = False
+
+    def request_stop(_signum, _frame):
+        global stopping
+        stopping = True
+
+    signal.signal(signal.SIGINT, request_stop)
+    signal.signal(signal.SIGTERM, request_stop)
+    rclpy.init(signal_handler_options=SignalHandlerOptions.NO)
     node = VelocityController()
     try:
-        rclpy.spin(node)
-    except (KeyboardInterrupt, ExternalShutdownException):
-        pass
+        while not stopping and rclpy.ok():
+            rclpy.spin_once(node, timeout_sec=0.05)
     finally:
         if rclpy.ok():
             node.publish((0., 0.))

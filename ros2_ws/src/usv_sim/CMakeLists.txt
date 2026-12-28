@@ -20,10 +20,6 @@ install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/../../../sim/models/blueboat_750"
   "${CMAKE_CURRENT_SOURCE_DIR}/../../../sim/models/monohull_750"
   "${CMAKE_CURRENT_SOURCE_DIR}/../../../sim/models/port_watercraft"
   DESTINATION share/${PROJECT_NAME}/models)
-set(port_dock "${CMAKE_CURRENT_SOURCE_DIR}/../../../sim/models/port_wooden_dock")
-if(EXISTS "${port_dock}/meshes/complete.obj" AND EXISTS "${port_dock}/meshes/complete.mtl")
-  install(DIRECTORY "${port_dock}" DESTINATION share/${PROJECT_NAME}/models PATTERN ".gitignore" EXCLUDE)
-endif()
 install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/../../../sim/worlds"
   DESTINATION share/${PROJECT_NAME})
 install(DIRECTORY launch config DESTINATION share/${PROJECT_NAME})

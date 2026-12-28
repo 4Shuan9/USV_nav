@@ -8,17 +8,14 @@ bt_navigator:
     default_server_timeout: 200
     wait_for_service_timeout: 1000
 
-    # ================= 终极修复 =================
-    # 直接在参数文件里写死路径，彻底绕过 launch 文件的缺陷
-    default_nav_to_pose_bt_xml: "/home/orangepi/usv_ws/install/usv_core/share/usv_core/config/usv_mapless_bt.xml"
-    default_nav_through_poses_bt_xml: "/home/orangepi/usv_ws/install/usv_core/share/usv_core/config/usv_mapless_bt.xml"
-    # ============================================
-    
-    # 🌟 核心修复点：显式声明只启动单点导航，阻止加载包含 spin 的默认多点树
-    navigators: ['navigate_to_pose']
+    # Resolved from the package share directory by usv_nav2.launch.py.
+    default_nav_to_pose_bt_xml: ""
+    default_nav_through_poses_bt_xml: ""
+    navigators: ['navigate_to_pose', 'navigate_through_poses']
     
     plugin_lib_names:
       - nav2_compute_path_to_pose_action_bt_node
+      - nav2_compute_path_through_poses_action_bt_node
       - nav2_follow_path_action_bt_node
       - nav2_wait_action_bt_node
       - nav2_clear_costmap_service_bt_node
@@ -64,7 +61,7 @@ controller_server:
       rotate_to_heading_angular_vel: 0.5
       transform_tolerance: 0.5
       
-      use_velocity_scaled_lookahead: true
+      use_velocity_scaled_lookahead_dist: true
       use_regulated_linear_velocity_scaling: true
       use_cost_regulated_linear_velocity_scaling: true
       regulated_linear_scaling_min_radius: 0.9

@@ -1,0 +1,6 @@
+current waypoint 0
+current waypoint 1
+current waypoint 2
+odom 5.223158359527588 0.19646435976028442
+odom_ground_truth 5.226654388111845 0.14498047050323742
+status 4 missed array('i')

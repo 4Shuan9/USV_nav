@@ -1,0 +1,61 @@
+<?xml version='1.0' encoding='utf-8'?>
+<sdf version="1.9">
+  <model name="port_watercraft">
+    <static>true</static>
+    <link name="body">
+      <visual name="cargo_ship">
+        <pose>-11.6 -1.25 -0.12 1.5707963 0 0</pose>
+        <geometry>
+          <mesh>
+            <uri>model://port_watercraft/meshes/ship-cargo-a.obj</uri>
+            <scale>0.55 0.55 0.55</scale>
+          </mesh>
+        </geometry>
+      </visual>
+      <collision name="cargo_ship_hull">
+        <pose>-11.6000 -1.2500 0.1000 0 0 0.0000000</pose>
+        <geometry>
+          <box>
+            <size>2.1500 5.8000 0.6200</size>
+          </box>
+        </geometry>
+      </collision>
+      <visual name="container_0">
+        <pose>-14.22 -2.4 0.481 1.5707963 0 0</pose>
+        <geometry>
+          <mesh>
+            <uri>model://port_watercraft/meshes/cargo-container-a.obj</uri>
+            <scale>0.55 0.55 0.55</scale>
+          </mesh>
+        </geometry>
+      </visual>
+      <visual name="container_1">
+        <pose>-14.22 -0.75 0.481 1.5707963 0 0</pose>
+        <geometry>
+          <mesh>
+            <uri>model://port_watercraft/meshes/cargo-container-b.obj</uri>
+            <scale>0.55 0.55 0.55</scale>
+          </mesh>
+        </geometry>
+      </visual>
+      <visual name="container_2">
+        <pose>-14.22 0.9 0.481 1.5707963 0 0</pose>
+        <geometry>
+          <mesh>
+            <uri>model://port_watercraft/meshes/cargo-container-c.obj</uri>
+            <scale>0.55 0.55 0.55</scale>
+          </mesh>
+        </geometry>
+      </visual>
+      <visual name="container_3">
+        <pose>-14.22 -2.4 1.0882 1.5707963 0 0</pose>
+        <geometry>
+          <mesh>
+            <uri>model://port_watercraft/meshes/cargo-container-b.obj</uri>
+            <scale>0.55 0.55 0.55</scale>
+          </mesh>
+        </geometry>
+      </visual>
+    </link>
+  </model>
+</sdf>

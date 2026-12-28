@@ -13,3 +13,6 @@ log/
 .idea/
 *.pyc
 __pycache__/
+
+# Local release archives
+/dist/

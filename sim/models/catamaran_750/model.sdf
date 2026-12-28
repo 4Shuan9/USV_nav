@@ -1,0 +1,927 @@
+<?xml version='1.0' encoding='utf-8'?>
+<sdf version="1.10">
+  <model name="catamaran_750">
+    <static>false</static>
+    <link name="base_link">
+      <collision name="stbd_pontoon">
+        <pose>-0.035 -0.228 0.01 0.0 0.0 0.0</pose>
+        <geometry>
+          <box>
+            <size>0.65 0.105 0.13</size>
+          </box>
+        </geometry>
+      </collision>
+      <visual name="hull_visual">
+        <geometry>
+          <mesh>
+            <uri>model://blueboat_750/meshes/blueboat_hull.dae</uri>
+            <scale>0.627520637661 0.627520637661 0.627520637661</scale>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.025 0.23 0.64 1</diffuse>
+          <ambient>0.025 0.23 0.64 1</ambient>
+          <specular>0.7 0.7 0.7 1</specular>
+          <pbr>
+            <metal>
+              <metalness>0.5</metalness>
+              <roughness>0.5</roughness>
+            </metal>
+          </pbr>
+        </material>
+        <pose>0 0 0.105 0 0 0</pose>
+      </visual>
+      <visual name="crosstube_visual">
+        <geometry>
+          <mesh>
+            <uri>model://blueboat_750/meshes/blueboat_crosstube.dae</uri>
+            <scale>0.627520637661 0.627520637661 0.627520637661</scale>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.01 0.01 0.01 1</diffuse>
+          <ambient>0.01 0.01 0.01 1</ambient>
+          <specular>0.7 0.7 0.7 1</specular>
+          <pbr>
+            <metal>
+              <metalness>0.5</metalness>
+              <roughness>0.5</roughness>
+            </metal>
+          </pbr>
+        </material>
+        <pose>0 0 0.105 0 0 0</pose>
+      </visual>
+      <visual name="frame_asm_fore_visual">
+        <geometry>
+          <mesh>
+            <uri>model://blueboat_750/meshes/blueboat_frame_asm_fore.dae</uri>
+            <scale>0.627520637661 0.627520637661 0.627520637661</scale>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.01 0.01 0.01 1</diffuse>
+          <ambient>0.01 0.01 0.01 1</ambient>
+          <specular>0.7 0.7 0.7 1</specular>
+          <pbr>
+            <metal>
+              <metalness>0.9</metalness>
+              <roughness>0.1</roughness>
+            </metal>
+          </pbr>
+        </material>
+        <pose>0 0 0.105 0 0 0</pose>
+      </visual>
+      <visual name="frame_asm_aft_visual">
+        <geometry>
+          <mesh>
+            <uri>model://blueboat_750/meshes/blueboat_frame_asm_aft.dae</uri>
+            <scale>0.627520637661 0.627520637661 0.627520637661</scale>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.01 0.01 0.01 1</diffuse>
+          <ambient>0.01 0.01 0.01 1</ambient>
+          <specular>0.7 0.7 0.7 1</specular>
+          <pbr>
+            <metal>
+              <metalness>0.9</metalness>
+              <roughness>0.1</roughness>
+            </metal>
+          </pbr>
+        </material>
+        <pose>0 0 0.105 0 0 0</pose>
+      </visual>
+      <visual name="hatch_asm_stbd">
+        <geometry>
+          <mesh>
+            <uri>model://blueboat_750/meshes/blueboat_hatch_asm_stbd.dae</uri>
+            <scale>0.627520637661 0.627520637661 0.627520637661</scale>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.01 0.01 0.01 1</diffuse>
+          <ambient>0.01 0.01 0.01 1</ambient>
+          <specular>0.7 0.7 0.7 1</specular>
+          <pbr>
+            <metal>
+              <metalness>0.5</metalness>
+              <roughness>0.5</roughness>
+            </metal>
+          </pbr>
+        </material>
+        <pose>0 0 0.105 0 0 0</pose>
+      </visual>
+      <visual name="hatch_asm_port">
+        <geometry>
+          <mesh>
+            <uri>model://blueboat_750/meshes/blueboat_hatch_asm_port.dae</uri>
+            <scale>0.627520637661 0.627520637661 0.627520637661</scale>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.01 0.01 0.01 1</diffuse>
+          <ambient>0.01 0.01 0.01 1</ambient>
+          <specular>0.7 0.7 0.7 1</specular>
+          <pbr>
+            <metal>
+              <metalness>0.5</metalness>
+              <roughness>0.5</roughness>
+            </metal>
+          </pbr>
+        </material>
+        <pose>0 0 0.105 0 0 0</pose>
+      </visual>
+      <visual name="motor_stbd_visual">
+        <geometry>
+          <mesh>
+            <uri>model://blueboat_750/meshes/blueboat_motor_stbd.dae</uri>
+            <scale>0.627520637661 0.627520637661 0.627520637661</scale>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.01 0.01 0.01 1</diffuse>
+          <ambient>0.01 0.01 0.01 1</ambient>
+          <specular>0.7 0.7 0.7 1</specular>
+          <pbr>
+            <metal>
+              <metalness>0.5</metalness>
+              <roughness>0.5</roughness>
+            </metal>
+          </pbr>
+        </material>
+        <pose>0 0 0.105 0 0 0</pose>
+      </visual>
+      <visual name="motor_port_visual">
+        <geometry>
+          <mesh>
+            <uri>model://blueboat_750/meshes/blueboat_motor_port.dae</uri>
+            <scale>0.627520637661 0.627520637661 0.627520637661</scale>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.01 0.01 0.01 1</diffuse>
+          <ambient>0.01 0.01 0.01 1</ambient>
+          <specular>0.7 0.7 0.7 1</specular>
+          <pbr>
+            <metal>
+              <metalness>0.5</metalness>
+              <roughness>0.5</roughness>
+            </metal>
+          </pbr>
+        </material>
+        <pose>0 0 0.105 0 0 0</pose>
+      </visual>
+      <visual name="part_8">
+        <pose>0.0 0.0 0.131 0.0 0.0 0.0</pose>
+        <geometry>
+          <mesh>
+            <uri>model://catamaran_750/meshes/cabin_8.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <ambient>0.8078431 0.8470588 0.8588235 1</ambient>
+          <diffuse>0.8078431 0.8470588 0.8588235 1</diffuse>
+          <specular>0.17 0.17 0.17 1</specular>
+        </material>
+      </visual>
+      <visual name="part_11">
+        <pose>0.014 0.0 0.162 0.0 0.0 0.0</pose>
+        <geometry>
+          <mesh>
+            <uri>model://catamaran_750/meshes/cabin_11.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <ambient>0.9803922 0.3843137 0.0352941 1</ambient>
+          <diffuse>0.9803922 0.3843137 0.0352941 1</diffuse>
+          <specular>0.17 0.17 0.17 1</specular>
+        </material>
+      </visual>
+      <visual name="part_12">
+        <pose>0.014 0.0 0.173 0.0 0.0 0.0</pose>
+        <geometry>
+          <mesh>
+            <uri>model://catamaran_750/meshes/cabin_12.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <ambient>0.8901961 0.9176471 0.9215686 1</ambient>
+          <diffuse>0.8901961 0.9176471 0.9215686 1</diffuse>
+          <specular>0.17 0.17 0.17 1</specular>
+        </material>
+      </visual>
+      <visual name="part_13">
+        <pose>0.014 0.0 0.2178 0.0 0.0 0.0</pose>
+        <geometry>
+          <mesh>
+            <uri>model://catamaran_750/meshes/cabin_13.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <ambient>0.0352941 0.1333333 0.2 1</ambient>
+          <diffuse>0.0352941 0.1333333 0.2 1</diffuse>
+          <specular>0.17 0.17 0.17 1</specular>
+        </material>
+      </visual>
+      <visual name="part_14">
+        <pose>-0.005 0.0 0.284 0.0 0.0 0.0</pose>
+        <geometry>
+          <mesh>
+            <uri>model://catamaran_750/meshes/cabin_14.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <ambient>0.8901961 0.9176471 0.9215686 1</ambient>
+          <diffuse>0.8901961 0.9176471 0.9215686 1</diffuse>
+          <specular>0.17 0.17 0.17 1</specular>
+        </material>
+      </visual>
+      <visual name="part_15">
+        <pose>0.094 -0.111 0.197 0.0 0.0 0.0</pose>
+        <geometry>
+          <box>
+            <size>0.034 0.004 0.013</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.0666667 0.0941176 0.1254902 1</ambient>
+          <diffuse>0.0666667 0.0941176 0.1254902 1</diffuse>
+          <specular>0.17 0.17 0.17 1</specular>
+        </material>
+      </visual>
+      <visual name="nav_starboard">
+        <pose>0.094 -0.113 0.197 0.0 0.0 0.0</pose>
+        <geometry>
+          <box>
+            <size>0.028 0.003 0.009</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.0156863 0.7411765 0.3176471 1</ambient>
+          <diffuse>0.0156863 0.7411765 0.3176471 1</diffuse>
+          <specular>0.17 0.17 0.17 1</specular>
+        </material>
+      </visual>
+      <visual name="part_17">
+        <pose>0.094 0.111 0.197 0.0 0.0 0.0</pose>
+        <geometry>
+          <box>
+            <size>0.034 0.004 0.013</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.0666667 0.0941176 0.1254902 1</ambient>
+          <diffuse>0.0666667 0.0941176 0.1254902 1</diffuse>
+          <specular>0.17 0.17 0.17 1</specular>
+        </material>
+      </visual>
+      <visual name="nav_port">
+        <pose>0.094 0.113 0.197 0.0 0.0 0.0</pose>
+        <geometry>
+          <box>
+            <size>0.028 0.003 0.009</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.8078431 0.0745098 0.0784314 1</ambient>
+          <diffuse>0.8078431 0.0745098 0.0784314 1</diffuse>
+          <specular>0.17 0.17 0.17 1</specular>
+        </material>
+      </visual>
+      <visual name="part_19">
+        <pose>0.042 0.0 0.318 0.0 0.0 0.0</pose>
+        <geometry>
+          <cylinder>
+            <radius>0.035</radius>
+            <length>0.021</length>
+          </cylinder>
+        </geometry>
+        <material>
+          <ambient>0.0666667 0.0941176 0.1254902 1</ambient>
+          <diffuse>0.0666667 0.0941176 0.1254902 1</diffuse>
+          <specular>0.17 0.17 0.17 1</specular>
+        </material>
+      </visual>
+      <visual name="part_20">
+        <pose>0.042 0.0 0.331 0.0 0.0 0.0</pose>
+        <geometry>
+          <cylinder>
+            <radius>0.033</radius>
+            <length>0.008</length>
+          </cylinder>
+        </geometry>
+        <material>
+          <ambient>0.1372549 0.5568627 0.7529412 1</ambient>
+          <diffuse>0.1372549 0.5568627 0.7529412 1</diffuse>
+          <specular>0.17 0.17 0.17 1</specular>
+        </material>
+      </visual>
+      <visual name="part_21">
+        <pose>0.042 0.0 0.341 0.0 0.0 0.0</pose>
+        <geometry>
+          <cylinder>
+            <radius>0.035</radius>
+            <length>0.012</length>
+          </cylinder>
+        </geometry>
+        <material>
+          <ambient>0.0666667 0.0941176 0.1254902 1</ambient>
+          <diffuse>0.0666667 0.0941176 0.1254902 1</diffuse>
+          <specular>0.17 0.17 0.17 1</specular>
+        </material>
+      </visual>
+      <visual name="gps_base">
+        <pose>-0.2 -0.17 0.167 0.0 0.0 0.0</pose>
+        <geometry>
+          <cylinder>
+            <radius>0.012</radius>
+            <length>0.008</length>
+          </cylinder>
+        </geometry>
+        <material>
+          <ambient>0.0666667 0.0941176 0.1254902 1</ambient>
+          <diffuse>0.0666667 0.0941176 0.1254902 1</diffuse>
+          <specular>0.17 0.17 0.17 1</specular>
+        </material>
+      </visual>
+      <visual name="gps_stem">
+        <pose>-0.2 -0.17 0.2385 0.0 0.0 0.0</pose>
+        <geometry>
+          <cylinder>
+            <radius>0.0035</radius>
+            <length>0.13500000000000006</length>
+          </cylinder>
+        </geometry>
+        <material>
+          <ambient>0.5294118 0.5843137 0.6156863 1</ambient>
+          <diffuse>0.5294118 0.5843137 0.6156863 1</diffuse>
+          <specular>0.17 0.17 0.17 1</specular>
+        </material>
+      </visual>
+      <visual name="gps_cap">
+        <pose>-0.2 -0.17 0.311 0.0 0.0 0.0</pose>
+        <geometry>
+          <cylinder>
+            <radius>0.011</radius>
+            <length>0.01</length>
+          </cylinder>
+        </geometry>
+        <material>
+          <ambient>0.8078431 0.8470588 0.8588235 1</ambient>
+          <diffuse>0.8078431 0.8470588 0.8588235 1</diffuse>
+          <specular>0.17 0.17 0.17 1</specular>
+        </material>
+      </visual>
+      <visual name="port_pillar_0">
+        <pose>-0.0645 0.108 0.2519 0.0 -0.2717029 0.0</pose>
+        <geometry>
+          <box>
+            <size>0.009 0.005 0.0707972</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.8078431 0.8470588 0.8588235 1</ambient>
+          <diffuse>0.8078431 0.8470588 0.8588235 1</diffuse>
+          <specular>0.17 0.17 0.17 1</specular>
+        </material>
+      </visual>
+      <visual name="port_pillar_1">
+        <pose>0.0525 0.108 0.2519 0.0 -0.2717029 0.0</pose>
+        <geometry>
+          <box>
+            <size>0.009 0.005 0.0707972</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.8078431 0.8470588 0.8588235 1</ambient>
+          <diffuse>0.8078431 0.8470588 0.8588235 1</diffuse>
+          <specular>0.17 0.17 0.17 1</specular>
+        </material>
+      </visual>
+      <visual name="port_vent_0">
+        <pose>-0.051 0.111 0.187 0.0 0.0 0.0</pose>
+        <geometry>
+          <box>
+            <size>0.052 0.002 0.0035</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.145098 0.2196078 0.2627451 1</ambient>
+          <diffuse>0.145098 0.2196078 0.2627451 1</diffuse>
+          <specular>0.17 0.17 0.17 1</specular>
+        </material>
+      </visual>
+      <visual name="port_vent_1">
+        <pose>-0.051 0.111 0.195 0.0 0.0 0.0</pose>
+        <geometry>
+          <box>
+            <size>0.052 0.002 0.0035</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.145098 0.2196078 0.2627451 1</ambient>
+          <diffuse>0.145098 0.2196078 0.2627451 1</diffuse>
+          <specular>0.17 0.17 0.17 1</specular>
+        </material>
+      </visual>
+      <visual name="port_vent_2">
+        <pose>-0.051 0.111 0.203 0.0 0.0 0.0</pose>
+        <geometry>
+          <box>
+            <size>0.052 0.002 0.0035</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.145098 0.2196078 0.2627451 1</ambient>
+          <diffuse>0.145098 0.2196078 0.2627451 1</diffuse>
+          <specular>0.17 0.17 0.17 1</specular>
+        </material>
+      </visual>
+      <visual name="windscreen_bar">
+        <pose>0.1435 0.0 0.2519 0.0 -0.2717029 0.0</pose>
+        <geometry>
+          <box>
+            <size>0.004 0.007 0.0707972</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.0941176 0.1764706 0.2235294 1</ambient>
+          <diffuse>0.0941176 0.1764706 0.2235294 1</diffuse>
+          <specular>0.17 0.17 0.17 1</specular>
+        </material>
+      </visual>
+      <visual name="port_cleat_foot">
+        <pose>-0.19 0.11 0.167 0.0 0.0 0.0</pose>
+        <geometry>
+          <box>
+            <size>0.019 0.009 0.008</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.2 0.2705882 0.3137255 1</ambient>
+          <diffuse>0.2 0.2705882 0.3137255 1</diffuse>
+          <specular>0.17 0.17 0.17 1</specular>
+        </material>
+      </visual>
+      <visual name="port_cleat">
+        <pose>-0.19 0.11 0.173 0.0 1.5707963 0.0</pose>
+        <geometry>
+          <cylinder>
+            <radius>0.0035</radius>
+            <length>0.042</length>
+          </cylinder>
+        </geometry>
+        <material>
+          <ambient>0.5176471 0.6 0.6313725 1</ambient>
+          <diffuse>0.5176471 0.6 0.6313725 1</diffuse>
+          <specular>0.17 0.17 0.17 1</specular>
+        </material>
+      </visual>
+      <visual name="starboard_pillar_0">
+        <pose>-0.0645 -0.108 0.2519 0.0 -0.2717029 0.0</pose>
+        <geometry>
+          <box>
+            <size>0.009 0.005 0.0707972</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.8078431 0.8470588 0.8588235 1</ambient>
+          <diffuse>0.8078431 0.8470588 0.8588235 1</diffuse>
+          <specular>0.17 0.17 0.17 1</specular>
+        </material>
+      </visual>
+      <visual name="starboard_pillar_1">
+        <pose>0.0525 -0.108 0.2519 0.0 -0.2717029 0.0</pose>
+        <geometry>
+          <box>
+            <size>0.009 0.005 0.0707972</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.8078431 0.8470588 0.8588235 1</ambient>
+          <diffuse>0.8078431 0.8470588 0.8588235 1</diffuse>
+          <specular>0.17 0.17 0.17 1</specular>
+        </material>
+      </visual>
+      <visual name="starboard_vent_0">
+        <pose>-0.051 -0.111 0.187 0.0 0.0 0.0</pose>
+        <geometry>
+          <box>
+            <size>0.052 0.002 0.0035</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.145098 0.2196078 0.2627451 1</ambient>
+          <diffuse>0.145098 0.2196078 0.2627451 1</diffuse>
+          <specular>0.17 0.17 0.17 1</specular>
+        </material>
+      </visual>
+      <visual name="starboard_vent_1">
+        <pose>-0.051 -0.111 0.195 0.0 0.0 0.0</pose>
+        <geometry>
+          <box>
+            <size>0.052 0.002 0.0035</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.145098 0.2196078 0.2627451 1</ambient>
+          <diffuse>0.145098 0.2196078 0.2627451 1</diffuse>
+          <specular>0.17 0.17 0.17 1</specular>
+        </material>
+      </visual>
+      <visual name="starboard_vent_2">
+        <pose>-0.051 -0.111 0.203 0.0 0.0 0.0</pose>
+        <geometry>
+          <box>
+            <size>0.052 0.002 0.0035</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.145098 0.2196078 0.2627451 1</ambient>
+          <diffuse>0.145098 0.2196078 0.2627451 1</diffuse>
+          <specular>0.17 0.17 0.17 1</specular>
+        </material>
+      </visual>
+      <visual name="rear_bar">
+        <pose>-0.1345 0.0 0.2519 0.0 -0.2717029 0.0</pose>
+        <geometry>
+          <box>
+            <size>0.004 0.007 0.0707972</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.0941176 0.1764706 0.2235294 1</ambient>
+          <diffuse>0.0941176 0.1764706 0.2235294 1</diffuse>
+          <specular>0.17 0.17 0.17 1</specular>
+        </material>
+      </visual>
+      <visual name="starboard_cleat_foot">
+        <pose>-0.19 -0.11 0.167 0.0 0.0 0.0</pose>
+        <geometry>
+          <box>
+            <size>0.019 0.009 0.008</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.2 0.2705882 0.3137255 1</ambient>
+          <diffuse>0.2 0.2705882 0.3137255 1</diffuse>
+          <specular>0.17 0.17 0.17 1</specular>
+        </material>
+      </visual>
+      <visual name="starboard_cleat">
+        <pose>-0.19 -0.11 0.173 0.0 1.5707963 0.0</pose>
+        <geometry>
+          <cylinder>
+            <radius>0.0035</radius>
+            <length>0.042</length>
+          </cylinder>
+        </geometry>
+        <material>
+          <ambient>0.5176471 0.6 0.6313725 1</ambient>
+          <diffuse>0.5176471 0.6 0.6313725 1</diffuse>
+          <specular>0.17 0.17 0.17 1</specular>
+        </material>
+      </visual>
+      <visual name="panel_frame">
+        <pose>-0.073 0.0 0.3105 0.0 0.0 0.0</pose>
+        <geometry>
+          <box>
+            <size>0.105 0.168 0.004</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.2588235 0.3254902 0.3568627 1</ambient>
+          <diffuse>0.2588235 0.3254902 0.3568627 1</diffuse>
+          <specular>0.17 0.17 0.17 1</specular>
+        </material>
+      </visual>
+      <visual name="panel_cell_0_0">
+        <pose>-0.106 -0.06 0.313 0.0 0.0 0.0</pose>
+        <geometry>
+          <box>
+            <size>0.031 0.038 0.0015</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.0431373 0.1254902 0.2392157 1</ambient>
+          <diffuse>0.0431373 0.1254902 0.2392157 1</diffuse>
+          <specular>0.17 0.17 0.17 1</specular>
+        </material>
+      </visual>
+      <visual name="panel_cell_0_1">
+        <pose>-0.106 -0.02 0.313 0.0 0.0 0.0</pose>
+        <geometry>
+          <box>
+            <size>0.031 0.038 0.0015</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.0431373 0.1254902 0.2392157 1</ambient>
+          <diffuse>0.0431373 0.1254902 0.2392157 1</diffuse>
+          <specular>0.17 0.17 0.17 1</specular>
+        </material>
+      </visual>
+      <visual name="panel_cell_0_2">
+        <pose>-0.106 0.02 0.313 0.0 0.0 0.0</pose>
+        <geometry>
+          <box>
+            <size>0.031 0.038 0.0015</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.0431373 0.1254902 0.2392157 1</ambient>
+          <diffuse>0.0431373 0.1254902 0.2392157 1</diffuse>
+          <specular>0.17 0.17 0.17 1</specular>
+        </material>
+      </visual>
+      <visual name="panel_cell_0_3">
+        <pose>-0.106 0.06 0.313 0.0 0.0 0.0</pose>
+        <geometry>
+          <box>
+            <size>0.031 0.038 0.0015</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.0431373 0.1254902 0.2392157 1</ambient>
+          <diffuse>0.0431373 0.1254902 0.2392157 1</diffuse>
+          <specular>0.17 0.17 0.17 1</specular>
+        </material>
+      </visual>
+      <visual name="panel_cell_1_0">
+        <pose>-0.073 -0.06 0.313 0.0 0.0 0.0</pose>
+        <geometry>
+          <box>
+            <size>0.031 0.038 0.0015</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.0431373 0.1254902 0.2392157 1</ambient>
+          <diffuse>0.0431373 0.1254902 0.2392157 1</diffuse>
+          <specular>0.17 0.17 0.17 1</specular>
+        </material>
+      </visual>
+      <visual name="panel_cell_1_1">
+        <pose>-0.073 -0.02 0.313 0.0 0.0 0.0</pose>
+        <geometry>
+          <box>
+            <size>0.031 0.038 0.0015</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.0431373 0.1254902 0.2392157 1</ambient>
+          <diffuse>0.0431373 0.1254902 0.2392157 1</diffuse>
+          <specular>0.17 0.17 0.17 1</specular>
+        </material>
+      </visual>
+      <visual name="panel_cell_1_2">
+        <pose>-0.073 0.02 0.313 0.0 0.0 0.0</pose>
+        <geometry>
+          <box>
+            <size>0.031 0.038 0.0015</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.0431373 0.1254902 0.2392157 1</ambient>
+          <diffuse>0.0431373 0.1254902 0.2392157 1</diffuse>
+          <specular>0.17 0.17 0.17 1</specular>
+        </material>
+      </visual>
+      <visual name="panel_cell_1_3">
+        <pose>-0.073 0.06 0.313 0.0 0.0 0.0</pose>
+        <geometry>
+          <box>
+            <size>0.031 0.038 0.0015</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.0431373 0.1254902 0.2392157 1</ambient>
+          <diffuse>0.0431373 0.1254902 0.2392157 1</diffuse>
+          <specular>0.17 0.17 0.17 1</specular>
+        </material>
+      </visual>
+      <visual name="panel_cell_2_0">
+        <pose>-0.04 -0.06 0.313 0.0 0.0 0.0</pose>
+        <geometry>
+          <box>
+            <size>0.031 0.038 0.0015</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.0431373 0.1254902 0.2392157 1</ambient>
+          <diffuse>0.0431373 0.1254902 0.2392157 1</diffuse>
+          <specular>0.17 0.17 0.17 1</specular>
+        </material>
+      </visual>
+      <visual name="panel_cell_2_1">
+        <pose>-0.04 -0.02 0.313 0.0 0.0 0.0</pose>
+        <geometry>
+          <box>
+            <size>0.031 0.038 0.0015</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.0431373 0.1254902 0.2392157 1</ambient>
+          <diffuse>0.0431373 0.1254902 0.2392157 1</diffuse>
+          <specular>0.17 0.17 0.17 1</specular>
+        </material>
+      </visual>
+      <visual name="panel_cell_2_2">
+        <pose>-0.04 0.02 0.313 0.0 0.0 0.0</pose>
+        <geometry>
+          <box>
+            <size>0.031 0.038 0.0015</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.0431373 0.1254902 0.2392157 1</ambient>
+          <diffuse>0.0431373 0.1254902 0.2392157 1</diffuse>
+          <specular>0.17 0.17 0.17 1</specular>
+        </material>
+      </visual>
+      <visual name="panel_cell_2_3">
+        <pose>-0.04 0.06 0.313 0.0 0.0 0.0</pose>
+        <geometry>
+          <box>
+            <size>0.031 0.038 0.0015</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.0431373 0.1254902 0.2392157 1</ambient>
+          <diffuse>0.0431373 0.1254902 0.2392157 1</diffuse>
+          <specular>0.17 0.17 0.17 1</specular>
+        </material>
+      </visual>
+      <visual name="radar_foot">
+        <pose>0.042 0.0 0.31 0.0 0.0 0.0</pose>
+        <geometry>
+          <cylinder>
+            <radius>0.044</radius>
+            <length>0.004</length>
+          </cylinder>
+        </geometry>
+        <material>
+          <ambient>0.2156863 0.2980392 0.345098 1</ambient>
+          <diffuse>0.2156863 0.2980392 0.345098 1</diffuse>
+          <specular>0.17 0.17 0.17 1</specular>
+        </material>
+      </visual>
+      <visual name="radar_lid">
+        <pose>0.042 0.0 0.347 0.0 0.0 0.0</pose>
+        <geometry>
+          <cylinder>
+            <radius>0.024</radius>
+            <length>0.002</length>
+          </cylinder>
+        </geometry>
+        <material>
+          <ambient>0.6666667 0.7372549 0.7647059 1</ambient>
+          <diffuse>0.6666667 0.7372549 0.7647059 1</diffuse>
+          <specular>0.17 0.17 0.17 1</specular>
+        </material>
+      </visual>
+      <collision name="port_pontoon">
+        <pose>-0.035 0.228 0.01 0.0 0.0 0.0</pose>
+        <geometry>
+          <box>
+            <size>0.65 0.105 0.13</size>
+          </box>
+        </geometry>
+      </collision>
+      <inertial>
+        <pose>-0.029376 0.001 0.011 0 0 0</pose>
+        <mass>7.41319278902</mass>
+        <inertia>
+          <ixx>0.235839821504</ixx>
+          <ixy>0</ixy>
+          <ixz>0</ixz>
+          <iyy>0.381780726607</iyy>
+          <iyz>0</iyz>
+          <izz>0.548836812145</izz>
+        </inertia>
+        <fluid_added_mass>
+          <xx>0.52</xx>
+          <yy>5.4</yy>
+          <zz>6.2</zz>
+          <pp>0.15</pp>
+          <qq>0.21</qq>
+          <rr>0.235</rr>
+        </fluid_added_mass>
+      </inertial>
+    </link>
+    <link name="motor_port_link">
+      <pose>-0.3062301 0.1851186 -0.0656856 -1.5707963 0.0 1.5707963</pose>
+      <inertial>
+        <mass>0.0494212852601</mass>
+        <inertia>
+          <ixx>0.00002</ixx>
+          <ixy>0</ixy>
+          <ixz>0</ixz>
+          <iyy>0.00002</iyy>
+          <iyz>0</iyz>
+          <izz>0.00003</izz>
+        </inertia>
+      </inertial>
+      <visual name="port_propeller">
+        <geometry>
+          <mesh>
+            <uri>model://blueboat_750/meshes/blueboat_prop_port.dae</uri>
+            <scale>0.627520637661 0.627520637661 0.627520637661</scale>
+          </mesh>
+        </geometry>
+        <material>
+          <ambient>0.7411765 0.4705882 0.145098 1</ambient>
+          <diffuse>0.7411765 0.4705882 0.145098 1</diffuse>
+          <specular>0.17 0.17 0.17 1</specular>
+        </material>
+      </visual>
+    </link>
+    <joint name="motor_port_joint" type="revolute">
+      <parent>base_link</parent>
+      <child>motor_port_link</child>
+      <axis>
+        <xyz>0 0 -1</xyz>
+        <limit>
+          <lower>-1e16</lower>
+          <upper>1e16</upper>
+        </limit>
+      </axis>
+    </joint>
+    <link name="motor_stbd_link">
+      <pose>-0.3062301 -0.1851186 -0.0656856 -1.5707963 0.0 1.5707963</pose>
+      <inertial>
+        <mass>0.0494212852601</mass>
+        <inertia>
+          <ixx>0.00002</ixx>
+          <ixy>0</ixy>
+          <ixz>0</ixz>
+          <iyy>0.00002</iyy>
+          <iyz>0</iyz>
+          <izz>0.00003</izz>
+        </inertia>
+      </inertial>
+      <visual name="stbd_propeller">
+        <geometry>
+          <mesh>
+            <uri>model://blueboat_750/meshes/blueboat_prop_stbd.dae</uri>
+            <scale>0.627520637661 0.627520637661 0.627520637661</scale>
+          </mesh>
+        </geometry>
+        <material>
+          <ambient>0.7411765 0.4705882 0.145098 1</ambient>
+          <diffuse>0.7411765 0.4705882 0.145098 1</diffuse>
+          <specular>0.17 0.17 0.17 1</specular>
+        </material>
+      </visual>
+    </link>
+    <joint name="motor_stbd_joint" type="revolute">
+      <parent>base_link</parent>
+      <child>motor_stbd_link</child>
+      <axis>
+        <xyz>0 0 -1</xyz>
+        <limit>
+          <lower>-1e16</lower>
+          <upper>1e16</upper>
+        </limit>
+      </axis>
+    </joint>
+    <plugin filename="gz-sim-thruster-system" name="gz::sim::systems::Thruster">
+      <namespace>catamaran_750_drive</namespace>
+      <joint_name>motor_port_joint</joint_name>
+      <fluid_density>1000</fluid_density>
+      <propeller_diameter>0.069</propeller_diameter>
+      <thrust_coefficient>0.006</thrust_coefficient>
+      <velocity_control>true</velocity_control>
+      <min_thrust_cmd>-5</min_thrust_cmd>
+      <max_thrust_cmd>5</max_thrust_cmd>
+    </plugin>
+    <plugin filename="gz-sim-thruster-system" name="gz::sim::systems::Thruster">
+      <namespace>catamaran_750_drive</namespace>
+      <joint_name>motor_stbd_joint</joint_name>
+      <fluid_density>1000</fluid_density>
+      <propeller_diameter>0.069</propeller_diameter>
+      <thrust_coefficient>0.006</thrust_coefficient>
+      <velocity_control>true</velocity_control>
+      <min_thrust_cmd>-5</min_thrust_cmd>
+      <max_thrust_cmd>5</max_thrust_cmd>
+    </plugin>
+    <plugin filename="gz-sim-hydrodynamics-system" name="gz::sim::systems::Hydrodynamics">
+      <link_name>base_link</link_name>
+      <xU>-4</xU>
+      <xUabsU>-9</xUabsU>
+      <yV>-20</yV>
+      <yVabsV>-42</yVabsV>
+      <zW>-145</zW>
+      <kP>-8</kP>
+      <mQ>-7</mQ>
+      <nR>-1.18</nR>
+      <nRabsR>-0.85</nRabsR>
+    </plugin>
+    <plugin filename="libusv_thruster_response.so" name="usv::ThrusterResponse">
+      <tau>0.13</tau>
+      <deadband>0.15</deadband>
+      <reverse_ratio>0.78</reverse_ratio>
+      <limit>5</limit>
+      <timeout>0.65</timeout>
+    </plugin>
+  </model>
+</sdf>

@@ -76,3 +76,7 @@ rviz2 -d ~/USV_nav/ros2_ws/src/usv_core/rviz2/usv_nav2_config.rviz
 ```
 
 > **Note:** `ros2_ws/src/usv_core/config/usv_nav2_params.yaml` keeps the onboard OrangePi BT XML path (`/home/orangepi/usv_ws/install/usv_core/share/usv_core/config/usv_mapless_bt.xml`) for real-boat deployment. Update it to match your local install path if running Nav2 on another host.
+
+## Harbor simulation
+
+See the [frozen simulation build, launch commands and acceptance record](docs/USV_SIM_FREEZE.md).

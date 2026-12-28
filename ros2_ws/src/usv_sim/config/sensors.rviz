@@ -1,0 +1,69 @@
+Panels:
+  - Class: rviz_common/Displays
+    Name: Displays
+Visualization Manager:
+  Class: ""
+  Global Options:
+    Background Color: 20; 34; 47
+    Fixed Frame: odom
+    Frame Rate: 30
+  Displays:
+    - Class: rviz_default_plugins/Grid
+      Name: Grid 0.5 m
+      Enabled: true
+      Plane Cell Count: 24
+      Cell Size: 0.5
+      Color: 99; 137; 153
+      Alpha: 0.35
+    - Class: rviz_default_plugins/MarkerArray
+      Name: Vessels
+      Enabled: true
+      Topic:
+        Value: /usv/boats
+        Durability Policy: Transient Local
+    - Class: rviz_default_plugins/Marker
+      Name: Scan rays
+      Enabled: true
+      Topic:
+        Value: /usv/rays
+        Depth: 10
+    - Class: rviz_default_plugins/LaserScan
+      Name: Catamaran
+      Enabled: true
+      Topic:
+        Value: /catamaran_750/scan
+        Reliability Policy: Best Effort
+        Depth: 5
+      Color Transformer: FlatColor
+      Color: 47; 224; 223
+      Style: Flat Squares
+      Size (m): 0.033
+      Decay Time: 0
+    - Class: rviz_default_plugins/LaserScan
+      Name: Monohull
+      Enabled: true
+      Topic:
+        Value: /monohull_750/scan
+        Reliability Policy: Best Effort
+        Depth: 5
+      Color Transformer: FlatColor
+      Color: 255; 157; 57
+      Style: Flat Squares
+      Size (m): 0.033
+      Decay Time: 0
+  Tools:
+    - Class: rviz_default_plugins/Interact
+    - Class: rviz_default_plugins/MoveCamera
+  Views:
+    Current:
+      Class: rviz_default_plugins/TopDownOrtho
+      Scale: 102
+      Angle: 0
+      X: 0.45
+      Y: 0
+Window Geometry:
+  Width: 940
+  Height: 845
+  X: 960
+  Y: 85
+  Hide Left Dock: false

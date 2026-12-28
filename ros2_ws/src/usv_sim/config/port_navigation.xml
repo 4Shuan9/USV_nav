@@ -1,0 +1,19 @@
+<root main_tree_to_execute="MainTree">
+  <BehaviorTree ID="MainTree">
+    <!-- Stop following the previous path during a transient planning failure. -->
+    <RecoveryNode number_of_retries="8">
+      <PipelineSequence>
+        <RateController hz="2.0">
+          <ComputePathToPose goal="{goal}" path="{path}" planner_id="GridBased"/>
+        </RateController>
+        <FollowPath path="{path}" controller_id="FollowPath" goal_checker_id="goal_checker"/>
+      </PipelineSequence>
+      <Sequence>
+        <!-- Retain nearby returns and the entire local map. Refresh distant
+             scan marks after passing traffic before trying a new global path. -->
+        <ClearCostmapExceptRegion service_name="global_costmap/clear_except_global_costmap" reset_distance="6.0"/>
+        <Delay delay_msec="1000"><AlwaysSuccess/></Delay>
+      </Sequence>
+    </RecoveryNode>
+  </BehaviorTree>
+</root>

@@ -1,0 +1,2 @@
+goal geometry_msgs.msg.Point(x=6.231556213051881, y=0.7708738966123043, z=0.0) estimated yaw 0.5661271114076831
+Cancel status 5 thrust {'port': 0.0, 'stbd': 0.0}

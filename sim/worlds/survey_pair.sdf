@@ -1,0 +1,62 @@
+<?xml version='1.0' encoding='utf-8'?>
+<sdf version="1.9">
+  <world name="survey_pair">
+    <plugin filename="gz-sim-physics-system" name="gz::sim::systems::Physics" />
+    <plugin filename="gz-sim-user-commands-system" name="gz::sim::systems::UserCommands" />
+    <plugin filename="gz-sim-scene-broadcaster-system" name="gz::sim::systems::SceneBroadcaster" />
+    <scene>
+      <grid>false</grid>
+      <ambient>0.55 0.58 0.63 1</ambient>
+      <background>0.72 0.85 0.94 1</background>
+    </scene>
+    <light type="directional" name="sun">
+      <direction>-0.65 -0.3 -1</direction>
+      <cast_shadows>true</cast_shadows>
+      <diffuse>0.7 0.68 0.65 1</diffuse>
+    </light>
+    <model name="Water">
+      <static>true</static>
+      <pose>0.0 0.0 0.0 0.0 0.0 0.0</pose>
+      <link name="body">
+        <visual name="part_0">
+          <pose>0.0 0.0 0.0 0.0 0.0 0.0</pose>
+          <geometry>
+            <plane>
+              <normal>0 0 1</normal>
+              <size>500 500</size>
+            </plane>
+          </geometry>
+          <material>
+            <ambient>0.0941176 0.3960784 0.4588235 1</ambient>
+            <diffuse>0.0941176 0.3960784 0.4588235 1</diffuse>
+            <specular>0.17 0.17 0.17 1</specular>
+          </material>
+          <transparency>0.21</transparency>
+        </visual>
+      </link>
+    </model>
+    <physics name="calm" type="ignored">
+      <max_step_size>0.002</max_step_size>
+      <real_time_factor>1</real_time_factor>
+    </physics>
+    <plugin filename="gz-sim-buoyancy-system" name="gz::sim::systems::Buoyancy">
+      <graded_buoyancy>
+        <default_density>1000</default_density>
+        <density_change>
+          <above_depth>0</above_depth>
+          <density>1.2</density>
+        </density_change>
+      </graded_buoyancy>
+      <enable>catamaran_750::base_link</enable>
+      <enable>monohull_750::base_link</enable>
+    </plugin>
+    <include>
+      <uri>model://catamaran_750</uri>
+      <pose>0.0 0.55 0.0 0.001 -0.001 0.0</pose>
+    </include>
+    <include>
+      <uri>model://monohull_750</uri>
+      <pose>0.0 -0.55 0.0 0.001 -0.001 0.0</pose>
+    </include>
+  </world>
+</sdf>

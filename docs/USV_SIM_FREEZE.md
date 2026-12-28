@@ -1,4 +1,4 @@
-# USV_nav 仿真冻结版 v0.1.0
+# USV_nav 仿真发布版 v0.1.1
 
 ## 验证环境
 
@@ -66,6 +66,11 @@ ROS_DOMAIN_ID=116 GZ_PARTITION=usv_port_sitl ros2 launch usv_sim port.launch.py 
 ## 解包复核
 
 在独立目录重新构建 `usv_core` 和 `usv_sim`。双体船 rf2o 与单体船
-PX4 SITL 均达到 Nav2 激活，PX4 SITL 完成解锁。本次启动复核以
-Gazebo 服务端运行。测试在终止 Gazebo 服务端后关停，现有实机
-`cmd_vel_to_px4` 桥接这一轮退出码为 -11，启动及运行验收按上述记录。
+PX4 SITL 均达到 Nav2 激活，PX4 SITL 完成解锁。启动复核使用 Gazebo 服务端。
+
+## 关停复核
+
+v0.1.1 将 Offboard 桥接的关停流程移到执行器退出之后，由主线程在 ROS
+上下文仍有效时发送切换模式与解除解锁指令。双体船通过关闭 Gazebo 触发
+关停，桥接进程正常退出。单体船接收 SIGTERM 后也正常退出，PX4 日志确认
+解除解锁。两轮均使用已解锁的 PX4 SITL。见 [关停记录](g8_evidence/shutdown_sitl.txt)。

@@ -51,7 +51,7 @@ public:
     // --- 紧急制动接口 ---
     void emergencyShutdown()
     {
-        RCLCPP_WARN(this->get_logger(), "\033[1;31mCtrl+C Detected! Switching to MANUAL and DISARMING...\033[0m");
+        RCLCPP_WARN(this->get_logger(), "\033[1;31mShutdown requested. Switching to MANUAL and DISARMING...\033[0m");
         publishVehicleCommand(px4_msgs::msg::VehicleCommand::VEHICLE_CMD_DO_SET_MODE, 1, 1);
         std::this_thread::sleep_for(50ms);
         publishVehicleCommand(px4_msgs::msg::VehicleCommand::VEHICLE_CMD_COMPONENT_ARM_DISARM, 0.0);
@@ -270,22 +270,34 @@ private:
     }
 };
 
-std::shared_ptr<CmdVelToPx4> node_ptr = nullptr;
-
-void signalHandler(int signum)
+namespace
 {
-    (void)signum;
-    if (node_ptr) {
-        node_ptr->emergencyShutdown();
-    }
-    rclcpp::shutdown();
+volatile std::sig_atomic_t shutdown_requested = 0;
+
+void signalHandler(int)
+{
+    shutdown_requested = 1;
 }
+}  // namespace
 
 int main(int argc, char *argv[])
 {
-    rclcpp::init(argc, argv);
-    node_ptr = std::make_shared<CmdVelToPx4>();
+    rclcpp::init(argc, argv, rclcpp::InitOptions(), rclcpp::SignalHandlerOptions::None);
     std::signal(SIGINT, signalHandler);
-    rclcpp::spin(node_ptr);
+    std::signal(SIGTERM, signalHandler);
+
+    auto node = std::make_shared<CmdVelToPx4>();
+    rclcpp::executors::SingleThreadedExecutor executor;
+    executor.add_node(node);
+    while (rclcpp::ok() && !shutdown_requested) {
+        executor.spin_once(50ms);
+    }
+
+    if (rclcpp::ok()) {
+        // The executor is stopped and DDS is still live for the shutdown commands.
+        node->emergencyShutdown();
+    }
+    executor.remove_node(node);
+    rclcpp::shutdown();
     return 0;
 }

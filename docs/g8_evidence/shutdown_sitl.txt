@@ -1,0 +1,13 @@
+catamaran bridge exited cleanly Gazebo closed
+monohull bridge exited cleanly PX4 disarm confirmed
+
+catamaran
+[px4-6] INFO  [commander] Armed by external command
+[cmd_vel_to_px4-14] [WARN] [1798461303.633856326] [cmd_vel_to_px4]: Shutdown requested. Switching to MANUAL and DISARMING...
+[INFO] [cmd_vel_to_px4-14]: process has finished cleanly [pid 2308773]
+
+monohull
+[px4-6] INFO  [commander] Armed by external command
+[cmd_vel_to_px4-14] [WARN] [1798461313.439232446] [cmd_vel_to_px4]: Shutdown requested. Switching to MANUAL and DISARMING...
+[px4-6] INFO  [commander] Disarmed by external command
+[INFO] [cmd_vel_to_px4-14]: process has finished cleanly [pid 2309814]

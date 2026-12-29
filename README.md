@@ -23,8 +23,6 @@ Mapless autonomous navigation for an unmanned surface vehicle using ROS 2 Humble
 | Indoor localization | rf2o_laser_odometry |
 | Indoor / outdoor SITL | PX4 v1.16.2, Micro XRCE-DDS Agent 2.4.3, matching px4_msgs |
 
-See the [release guide](docs/validation/harbor.md) for dependency revisions, the stock PX4 build and acceptance records.
-
 ## Quick Start Guide
 
 ### Build
@@ -116,13 +114,7 @@ The onboard launch resolves both behavior trees from the installed package. Over
 | `ros2_ws/src/usv_core/` | PX4 bridges, localization interfaces, and real-vessel Nav2 configuration |
 | `ros2_ws/src/usv_sim/` | Simulation launch files, propulsion and navigation integration |
 | `sim/` | Gazebo models, worlds, textures and GUI layout |
-| `tools/tests/` | Harbor, propulsion and bridge regression tests |
-| `docs/` | Deployment, release and acceptance records |
+| `docs/` | Launch instructions and vessel interfaces |
 | `images/` | Navigation demonstration GIFs |
 
-Earlier indoor SITL tests before G10 included simulated pose in the external vision input.
-The v0.3.0 figures predate gyro assistance. Compare runs using the same localization settings.
-
-- [Harbor release guide and tests](docs/validation/harbor.md)
-- [Calm-water models and dynamics checks](docs/validation/hydrodynamics.md)
 - [USV development notes](docs/USV_开发文档.pdf)

@@ -1,6 +1,6 @@
 # USV_nav 启动与接口
 
-[构建与启动命令](../README.md) · [港口验收](validation/harbor.md) · [静水回归](validation/hydrodynamics.md)
+[构建与启动命令](../README.md)
 
 ## 港口仿真
 
@@ -34,16 +34,3 @@
 ## 实船
 
 实船沿用 `usv_core` 的 `usv_comp.launch.py`、`usv_nav2.launch.py` 和 `usv_control.launch.py`。仿真专用的陀螺仪校正和自动解锁逻辑不进入实船启动流程。
-
-## 回归测试
-
-在已加载工作区的仓库根目录执行。仅在仿真环境运行。
-
-```bash
-python3 tools/tests/test_control_bridge.py
-python3 tools/tests/test_hydrodynamics.py
-python3 tools/tests/test_port_acceptance.py --boat monohull --mode indoor
-python3 tools/tests/test_port_acceptance.py --boat catamaran --mode indoor
-```
-
-港口测试可选 `rf2o`、`indoor`、`sitl`，依次对应独立激光、室内融合、室外融合。历史验收记录位于 `docs/validation/g8/`、`g9/` 和 `g10/`。

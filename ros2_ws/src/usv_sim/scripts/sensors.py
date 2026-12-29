@@ -1,21 +1,12 @@
-"""Twin USV sensors. Compose the installed B+ models without changing the physics tests."""
-from pathlib import Path
-import tempfile
+"""Build the harbor sensor suite and Gazebo bridges."""
 import xml.etree.ElementTree as ET
 
-from ament_index_python.packages import get_package_share_directory
-from launch import LaunchDescription
-from launch.actions import (DeclareLaunchArgument, ExecuteProcess, RegisterEventHandler,
-                            EmitEvent, OpaqueFunction)
-from launch.conditions import IfCondition
-from launch.event_handlers import OnProcessExit, OnShutdown
+from launch.actions import ExecuteProcess, RegisterEventHandler, EmitEvent
+from launch.event_handlers import OnProcessExit
 from launch.events import Shutdown
-from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 
-BOATS = ('catamaran_750', 'monohull_750')
-CHANNELS = {'scan': ('sensor_msgs/msg/LaserScan', 'LaserScan'),
-            'imu': ('sensor_msgs/msg/Imu', 'IMU'),
+CHANNELS = {'imu': ('sensor_msgs/msg/Imu', 'IMU'),
             'gps/fix': ('sensor_msgs/msg/NavSatFix', 'NavSat'),
             'odom': ('nav_msgs/msg/Odometry', 'Odometry')}
 
@@ -49,7 +40,7 @@ def instrument(model, name):
         </plugin>"""))
 
 
-def scene(share, path, environment=None, selected=None):
+def scene(share, path, environment, selected):
     tree = ET.parse(share/'worlds/survey_pair.sdf')
     tree.getroot().set('version', '1.10')
     world = tree.find('world')
@@ -64,7 +55,7 @@ def scene(share, path, environment=None, selected=None):
             ET.SubElement(p, 'render_engine').text = 'ogre2'
     for inc in world.findall('include'):
         name = inc.findtext('uri').split('/')[-1]
-        if selected and name != selected:
+        if name != selected:
             world.remove(inc)
             continue
         model = ET.parse(share/'models'/name/'model.sdf').find('model')
@@ -72,63 +63,27 @@ def scene(share, path, environment=None, selected=None):
         instrument(model, name)
         world.remove(inc)
         world.append(model)
-    if environment is not None:
-        environment(world, share)
-        tree.write(path)
-        return
-    # Survey targets, deliberately outside the B+ straight-ahead test lanes.
-    for i, (x,y) in enumerate([(-1.65,-1.45),(-1.65,1.45),(.2,-1.85),(.2,1.85),
-                               (2.1,-1.45),(2.1,1.45),(2.65,0)]):
-        m = ET.SubElement(world, 'model', name=f'post_{i}')
-        ET.SubElement(m,'static').text='true'
-        ET.SubElement(m,'pose').text=f'{x} {y} 0 0 0 0'
-        link=ET.SubElement(m,'link',name='post')
-        for j,(z,h,r,color) in enumerate([(.19,.5,.125,'0.95 0.32 0.04'),
-                                           (.48,.08,.126,'0.97 0.97 0.89'),
-                                           (.55,.06,.125,'0.95 0.32 0.04')]):
-            link.append(ET.fromstring(f"""<visual name="band_{j}"><pose>0 0 {z} 0 0 0</pose>
-                <geometry><cylinder><radius>{r}</radius><length>{h}</length></cylinder></geometry>
-                <material><ambient>{color} 1</ambient><diffuse>{color} 1</diffuse></material></visual>"""))
-        link.append(ET.fromstring("""<collision name="body"><pose>0 0 .26 0 0 0</pose>
-            <geometry><cylinder><radius>.125</radius><length>.64</length></cylinder></geometry></collision>"""))
+    environment(world, share)
     tree.write(path)
 
 
-def generate_launch_description():
-    return sensor_launch()
-
-
-def sensor_launch(environment=None, camera='0.4 -2.27 3.20 0 0.95 1.5707963',
-                  extra_channels=(), scale=None, selected=None, channels_for=None, view_file=None,
-                  rviz_namespace=None, bridge_remappings=(), headless=False, separate_scan=False):
-    share = Path(get_package_share_directory('usv_sim'))
-    tmp = tempfile.TemporaryDirectory(prefix='usv_sensors_')
-    path = Path(tmp.name)/'sensors.sdf'
+def sensor_actions(share, folder, boat, environment, selected, traffic, remappings, headless):
+    path = folder/'sensors.sdf'
     scene(share, path, environment, selected)
+    camera = '5 -19 26 0 0.923 1.828'
     gui = (share/'worlds/gui.config').read_text()
     gui_file = path.with_suffix('.config')
     gui_file.write_text(gui.replace('@WIDTH@', '830').replace('@HEIGHT@', '845')
                     .replace('@CAMERA@', camera))
     gz = ExecuteProcess(cmd=['gz','sim','-r', *(['-s'] if headless else ['--gui-config',str(gui_file)]),str(path)],output='screen')
     channels = ['/clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock']
-    for n in channels_for or BOATS:
-        channels.extend(f'/{n}/{topic}@{ros}[gz.msgs.{msg}' for topic,(ros,msg) in CHANNELS.items()
-                        if not (separate_scan and topic == "scan"))
-    channels.extend(extra_channels)
+    channels.extend(f'/{boat}/{topic}@{ros}[gz.msgs.{msg}' for topic, (ros, msg) in CHANNELS.items())
+    channels.extend(f'/{name}/odom@nav_msgs/msg/Odometry[gz.msgs.Odometry' for name in traffic)
     bridge = Node(package='ros_gz_bridge', executable='parameter_bridge',
                   name='usv_sensor_bridge', arguments=channels,
-                  remappings=list(bridge_remappings), output='screen')
+                  remappings=remappings, output='screen')
     frames = Node(package='usv_sim', executable='sensor_frames.py', arguments=[str(path)],
                   parameters=[{'use_sim_time':True}],output='screen')
-    config = view_file or share/'rviz2/sensors.rviz'
-    if scale:
-        view = config.read_text().replace('Scale: 102', f'Scale: {scale}')
-        config = path.with_suffix('.rviz')
-        config.write_text(view)
-    rviz = Node(package='rviz2', executable='rviz2', namespace=rviz_namespace, arguments=['-d',str(config)],
-                parameters=[{'use_sim_time':True}],condition=IfCondition(LaunchConfiguration('rviz')))
-    return LaunchDescription([
-        DeclareLaunchArgument('rviz',default_value='true'),
-        RegisterEventHandler(OnShutdown(on_shutdown=[OpaqueFunction(function=lambda ctx:tmp.cleanup())])),
+    return [
         RegisterEventHandler(OnProcessExit(target_action=gz,on_exit=[EmitEvent(event=Shutdown(reason='Gazebo closed'))])),
-        gz, bridge, frames, rviz])
+        gz, bridge, frames]

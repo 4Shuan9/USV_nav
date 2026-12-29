@@ -62,31 +62,10 @@ class Frames(Node):
         transforms = []
         markers = MarkerArray()
         models = ET.parse(scene).findall('world/model')
-        harbor = any(m.get('name') == 'harbor' for m in models)
-        self.ray_stride = 16 if harbor else 4
+        self.ray_stride = 4
         for model in models:
             name = model.get('name')
             link = model.find("link[@name='base_link']")
-            if name == 'harbor':
-                for part in model.findall('link/collision'):
-                    footprint = visual(part, 'odom', len(markers.markers))
-                    footprint.ns = 'harbor'
-                    footprint.pose.position.z = -.015
-                    footprint.scale.z = .016
-                    footprint.color.r, footprint.color.g, footprint.color.b = .11, .19, .24
-                    markers.markers.append(footprint)
-            elif name == 'crossing':
-                self.create_subscription(Odometry, '/crossing/odom', self.odom, qos_profile_sensor_data)
-                for idx, part in enumerate(model.findall('link/visual')):
-                    markers.markers.append(visual(part, 'crossing/body', idx))
-            if name.startswith('post_'):
-                # Reference footprints are geometry, independent of the two scans.
-                ring = visual(model.find('link/visual'), 'odom', len(markers.markers))
-                ring.ns = 'survey_targets'
-                pose(model,ring.pose.position,ring.pose.orientation)
-                ring.scale.z = .012
-                ring.color.r,ring.color.g,ring.color.b = .20,.29,.35
-                markers.markers.append(ring)
             if link is None:
                 continue
             base = name+'/base_link'
@@ -107,7 +86,7 @@ class Frames(Node):
             label.text = name.split('_')[0].capitalize()
             label.pose.orientation.w = 1.
             label.pose.position.x = -.75
-            label.scale.z = .16 if harbor else .126
+            label.scale.z = .126
             label.color.a = 1.
             rgb = (47,224,223) if name.startswith('catamaran') else (255,157,57)
             label.color.r,label.color.g,label.color.b = (v/255 for v in rgb)

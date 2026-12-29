@@ -1,232 +1,393 @@
-#include <rclcpp/rclcpp.hpp>
-#include <px4_msgs/msg/offboard_control_mode.hpp>
-#include <px4_msgs/msg/trajectory_setpoint.hpp>
-#include <px4_msgs/msg/vehicle_odometry.hpp>
-#include <px4_msgs/msg/vehicle_command.hpp>
-#include <px4_msgs/msg/vehicle_status.hpp>
-#include <tf2/LinearMath/Quaternion.h>
-#include <tf2/LinearMath/Matrix3x3.h>
-#include <cmath>
 #include <algorithm>
 #include <atomic>
-#include <thread>
-#include <termios.h>
-#include <unistd.h>
+#include <chrono>
+#include <cmath>
+#include <csignal>
+#include <cstdio>
 #include <fcntl.h>
+#include <geometry_msgs/msg/twist.hpp>
+#include <mutex>
+#include <rclcpp/rclcpp.hpp>
+#include <stdexcept>
+#include <string>
+#include <termios.h>
+#include <thread>
+#include <unistd.h>
 
 using namespace std::chrono_literals;
 
-enum class BridgeState {
-    INIT_HEARTBEAT,
-    ARM_AND_SWITCH,
-    ACTIVE
-};
+namespace
+{
+std::atomic<bool> g_shutdown_requested{false};
 
-class UsvOffboardTest : public rclcpp::Node
+void signalHandler(int)
+{
+  g_shutdown_requested.store(true);
+}
+}  // namespace
+
+class KeyboardToPx4 : public rclcpp::Node
 {
 public:
-    UsvOffboardTest() : Node("usv_offboard_test"), current_yaw_ned_(0.0), target_vx_(0.0), target_wz_(0.0)
-    {
-        px4_odom_sub_ = this->create_subscription<px4_msgs::msg::VehicleOdometry>(
-            "/fmu/out/vehicle_odometry", rclcpp::QoS(10).best_effort(),
-            std::bind(&UsvOffboardTest::odomCallback, this, std::placeholders::_1));
+  KeyboardToPx4()
+  : Node("keyboard_to_px4")
+  {
+    const std::string boat = declare_parameter<std::string>("boat", "");
+    std::string cmd_vel_topic = declare_parameter<std::string>("cmd_vel_topic", "/cmd_vel");
+    if (!boat.empty() && cmd_vel_topic == "/cmd_vel") {
+      cmd_vel_topic = "/" + boat + "/cmd_vel";
+    }
+    topic_ = cmd_vel_topic;
+    input_fifo_ = declare_parameter<std::string>("input_fifo", "");
 
-        px4_status_sub_ = this->create_subscription<px4_msgs::msg::VehicleStatus>(
-            "/fmu/out/vehicle_status", rclcpp::QoS(10).best_effort(),
-            std::bind(&UsvOffboardTest::statusCallback, this, std::placeholders::_1));
+    max_linear_vel_ = declare_parameter<double>("max_linear_vel", 0.60);
+    max_reverse_vel_ = declare_parameter<double>("max_reverse_vel", 0.35);
+    max_angular_vel_ = declare_parameter<double>("max_angular_vel", 0.60);
+    linear_step_ = declare_parameter<double>("linear_step", 0.10);
+    angular_step_ = declare_parameter<double>("angular_step", 0.20);
+    publish_rate_ = declare_parameter<double>("publish_rate", 20.0);
+    turn_hold_timeout_ = declare_parameter<double>("turn_hold_timeout", 0.35);
 
-        offboard_control_mode_pub_ = this->create_publisher<px4_msgs::msg::OffboardControlMode>("/fmu/in/offboard_control_mode", 10);
-        trajectory_setpoint_pub_ = this->create_publisher<px4_msgs::msg::TrajectorySetpoint>("/fmu/in/trajectory_setpoint", 10);
-        vehicle_command_pub_ = this->create_publisher<px4_msgs::msg::VehicleCommand>("/fmu/in/vehicle_command", 10);
+    validatePositive("max_linear_vel", max_linear_vel_);
+    validateNonNegative("max_reverse_vel", max_reverse_vel_);
+    validatePositive("max_angular_vel", max_angular_vel_);
+    validatePositive("linear_step", linear_step_);
+    validatePositive("angular_step", angular_step_);
+    validatePositive("publish_rate", publish_rate_);
+    validatePositive("turn_hold_timeout", turn_hold_timeout_);
 
-        bridge_state_ = BridgeState::INIT_HEARTBEAT;
-        init_counter_ = 0;
-        
-        auto now_ns = this->get_clock()->now().nanoseconds();
-        last_cmd_send_time_ns_.store(now_ns);
-        last_turn_key_time_ = this->get_clock()->now();
+    cmd_vel_pub_ = create_publisher<geometry_msgs::msg::Twist>(topic_, 10);
 
-        control_timer_ = this->create_wall_timer(50ms, std::bind(&UsvOffboardTest::controlLoop, this));
-        keyboard_thread_ = std::thread(&UsvOffboardTest::keyboardLoop, this);
+    last_turn_time_ = std::chrono::steady_clock::now();
 
-        RCLCPP_INFO(this->get_logger(), "\033[1;32m[INIT] USV Keyboard Test Node Started \033[0m");
-        RCLCPP_INFO(this->get_logger(), "\033[1;36mControls:\n [W]: 加速 \n [S]: 减速 \n [Q/E]: 左右转 \n [Space]: 紧急停船\033[0m");
+    const auto period = std::chrono::milliseconds(
+      std::max<int64_t>(1, static_cast<int64_t>(std::llround(1000.0 / publish_rate_))));
+    timer_ = create_wall_timer(period, std::bind(&KeyboardToPx4::publishLoop, this));
+
+    if (!setupInput()) {
+      throw std::runtime_error(
+        input_fifo_.empty() ?
+        "Standard input is not an interactive TTY" :
+        "Failed to open input FIFO: " + input_fifo_);
     }
 
-    ~UsvOffboardTest() {
-        tcsetattr(STDIN_FILENO, TCSANOW, &original_termios_);
-        if (keyboard_thread_.joinable()) keyboard_thread_.join();
+    running_.store(true);
+    keyboard_thread_ = std::thread(&KeyboardToPx4::keyboardLoop, this);
+
+    RCLCPP_INFO(get_logger(), "Publishing Twist to %s", topic_.c_str());
+    std::printf(
+      "\nUSV Keyboard Teleop (%s)\n"
+      "  [W / Up]     Forward (+%.2f m/s, max %.2f)\n"
+      "  [S / Down]   Slow / Reverse (-%.2f m/s, min -%.2f)\n"
+      "  [A / Q / <-] Turn left (+%.2f rad/s, max %.2f)\n"
+      "  [D / E / ->] Turn right (-%.2f rad/s, max %.2f)\n"
+      "  [Space / X]  Stop immediately\n"
+      "  [Esc / Ctrl+C] Stop and exit\n\n",
+      topic_.c_str(),
+      linear_step_, max_linear_vel_,
+      linear_step_, max_reverse_vel_,
+      angular_step_, max_angular_vel_,
+      angular_step_, max_angular_vel_);
+    std::fflush(stdout);
+    printStatus(0.0, 0.0);
+  }
+
+  ~KeyboardToPx4() override
+  {
+    stop();
+  }
+
+  void stop()
+  {
+    bool expected = true;
+    if (running_.compare_exchange_strong(expected, false)) {
+      if (keyboard_thread_.joinable()) {
+        keyboard_thread_.join();
+      }
+      restoreInput();
+    } else if (keyboard_thread_.joinable()) {
+      keyboard_thread_.join();
+      restoreInput();
     }
+    std::printf("\n");
+    std::fflush(stdout);
+  }
+
+  void publishZero()
+  {
+    geometry_msgs::msg::Twist msg{};
+    cmd_vel_pub_->publish(msg);
+  }
 
 private:
-    void keyboardLoop() {
-        tcgetattr(STDIN_FILENO, &original_termios_);
-        struct termios newt = original_termios_;
-        newt.c_lflag &= ~(ICANON | ECHO);
-        tcsetattr(STDIN_FILENO, TCSANOW, &newt);
-        fcntl(STDIN_FILENO, F_SETFL, fcntl(STDIN_FILENO, F_GETFL, 0) | O_NONBLOCK);
+  static void validatePositive(const char * name, double value)
+  {
+    if (!std::isfinite(value) || value <= 0.0) {
+      throw std::invalid_argument(std::string("Parameter must be positive: ") + name);
+    }
+  }
 
-        while (rclcpp::ok()) {
-            char c;
-            int n = read(STDIN_FILENO, &c, 1);
-            if (n > 0) {
-                auto now = this->get_clock()->now();
-                if (c == 'w' || c == 'W') {
-                    double v = target_vx_.load();
-                    v = std::min(v + 0.2, 2.0);
-                    if (v > 0.0 && v < 0.2) v = 0.2;
-                    target_vx_.store(v);
-                } 
-                else if (c == 's' || c == 'S') {
-                    double v = target_vx_.load();
-                    target_vx_.store(std::max(v - 0.2, 0.0));
-                } 
-                else if (c == ' ') {
-                    target_vx_.store(0.0);
-                    target_wz_.store(0.0);
-                } 
-                else if (c == 'q' || c == 'Q') {
-                    target_wz_.store(0.785);
-                    last_turn_key_time_ = now;
-                } 
-                else if (c == 'e' || c == 'E') {
-                    target_wz_.store(-0.785);
-                    last_turn_key_time_ = now;
-                }
-            }
-            std::this_thread::sleep_for(std::chrono::milliseconds(20));
+  static void validateNonNegative(const char * name, double value)
+  {
+    if (!std::isfinite(value) || value < 0.0) {
+      throw std::invalid_argument(std::string("Parameter must be non-negative: ") + name);
+    }
+  }
+
+  bool setupInput()
+  {
+    if (!input_fifo_.empty()) {
+      input_fd_ = open(input_fifo_.c_str(), O_RDONLY | O_NONBLOCK);
+      if (input_fd_ < 0) {
+        return false;
+      }
+      owns_fifo_fd_ = true;
+      return true;
+    }
+    if (!isatty(STDIN_FILENO)) {
+      return false;
+    }
+    if (tcgetattr(STDIN_FILENO, &original_termios_) != 0) {
+      return false;
+    }
+    original_fcntl_ = fcntl(STDIN_FILENO, F_GETFL, 0);
+    if (original_fcntl_ < 0) {
+      return false;
+    }
+
+    struct termios raw = original_termios_;
+    raw.c_lflag &= static_cast<tcflag_t>(~(ICANON | ECHO));
+    raw.c_iflag &= static_cast<tcflag_t>(~(IXON | ICRNL));
+    raw.c_cc[VMIN] = 0;
+    raw.c_cc[VTIME] = 0;
+
+    if (tcsetattr(STDIN_FILENO, TCSANOW, &raw) != 0) {
+      return false;
+    }
+    if (fcntl(STDIN_FILENO, F_SETFL, original_fcntl_ | O_NONBLOCK) != 0) {
+      tcsetattr(STDIN_FILENO, TCSANOW, &original_termios_);
+      return false;
+    }
+    input_fd_ = STDIN_FILENO;
+    terminal_configured_ = true;
+    return true;
+  }
+
+  void restoreInput()
+  {
+    if (owns_fifo_fd_) {
+      close(input_fd_);
+      input_fd_ = STDIN_FILENO;
+      owns_fifo_fd_ = false;
+    }
+    if (!terminal_configured_) {
+      return;
+    }
+    fcntl(STDIN_FILENO, F_SETFL, original_fcntl_);
+    tcsetattr(STDIN_FILENO, TCSANOW, &original_termios_);
+    terminal_configured_ = false;
+  }
+
+  void adjustLinear(double delta)
+  {
+    std::lock_guard<std::mutex> lock(state_mutex_);
+    double next = target_vx_ + delta;
+    // Snap cleanly through 0.0 when changing direction.
+    if ((target_vx_ > 0.0 && next < 0.0) || (target_vx_ < 0.0 && next > 0.0) ||
+      std::abs(next) < 1e-6)
+    {
+      next = 0.0;
+    }
+    target_vx_ = std::clamp(next, -max_reverse_vel_, max_linear_vel_);
+    status_dirty_ = true;
+  }
+
+  void adjustAngular(double delta)
+  {
+    std::lock_guard<std::mutex> lock(state_mutex_);
+    const double next = std::clamp(target_wz_ + delta, -max_angular_vel_, max_angular_vel_);
+    target_wz_ = (std::abs(next) < 1e-6) ? 0.0 : next;
+    last_turn_time_ = std::chrono::steady_clock::now();
+    status_dirty_ = true;
+  }
+
+  void stopMotion()
+  {
+    std::lock_guard<std::mutex> lock(state_mutex_);
+    target_vx_ = 0.0;
+    target_wz_ = 0.0;
+    status_dirty_ = true;
+  }
+
+  void printStatus(double vx, double wz) const
+  {
+    std::printf(
+      "\r[keyboard_to_px4] topic=%s | linear.x=%+5.2f m/s | angular.z=%+5.2f rad/s   ",
+      topic_.c_str(), vx, wz);
+    std::fflush(stdout);
+  }
+
+  void handleKey(char c)
+  {
+    if (c == '\x03') {  // Ctrl+C in raw/no-echo or ISIG disabled
+      stopMotion();
+      g_shutdown_requested.store(true);
+      return;
+    }
+    if (c == '\x1b') {
+      // Distinguish bare Esc from CSI arrow-key escape sequences (ESC [ A/B/C/D).
+      char seq[2]{0, 0};
+      const ssize_t n1 = read(input_fd_, &seq[0], 1);
+      if (n1 <= 0) {
+        stopMotion();
+        g_shutdown_requested.store(true);
+        return;
+      }
+      if (seq[0] == '[') {
+        const ssize_t n2 = read(input_fd_, &seq[1], 1);
+        if (n2 > 0) {
+          switch (seq[1]) {
+            case 'A': adjustLinear(linear_step_); break;     // Up
+            case 'B': adjustLinear(-linear_step_); break;    // Down
+            case 'D': adjustAngular(angular_step_); break;   // Left
+            case 'C': adjustAngular(-angular_step_); break;  // Right
+            default: break;
+          }
         }
+      }
+      return;
     }
 
-    void odomCallback(const px4_msgs::msg::VehicleOdometry::SharedPtr msg) {
-        if (std::isnan(msg->q[0])) return;
-        tf2::Quaternion q_px4(msg->q[1], msg->q[2], msg->q[3], msg->q[0]);
-        double r, p, yaw_ned;
-        tf2::Matrix3x3(q_px4).getRPY(r, p, yaw_ned);
-        current_yaw_ned_.store(yaw_ned);
+    switch (c) {
+      case 'w':
+      case 'W':
+        adjustLinear(linear_step_);
+        break;
+      case 's':
+      case 'S':
+        adjustLinear(-linear_step_);
+        break;
+      case 'a':
+      case 'A':
+      case 'q':
+      case 'Q':
+        adjustAngular(angular_step_);
+        break;
+      case 'd':
+      case 'D':
+      case 'e':
+      case 'E':
+        adjustAngular(-angular_step_);
+        break;
+      case ' ':
+      case 'x':
+      case 'X':
+        stopMotion();
+        break;
+      default:
+        break;
     }
+  }
 
-    void statusCallback(const px4_msgs::msg::VehicleStatus::SharedPtr msg) {
-        nav_state_.store(msg->nav_state);
-        arming_state_.store(msg->arming_state);
+  void keyboardLoop()
+  {
+    while (running_.load() && !g_shutdown_requested.load()) {
+      char c = 0;
+      const ssize_t n = read(input_fd_, &c, 1);
+      if (n > 0) {
+        handleKey(c);
+      } else {
+        std::this_thread::sleep_for(15ms);
+      }
     }
+  }
 
-    void publish_vehicle_command(uint16_t command, float param1 = 0.0, float param2 = 0.0) {
-        px4_msgs::msg::VehicleCommand msg{};
-        msg.param1 = param1; msg.param2 = param2; msg.command = command;
-        msg.target_system = 1; msg.target_component = 1;
-        msg.source_system = 1; msg.source_component = 1;
-        msg.from_external = true;
-        msg.timestamp = this->get_clock()->now().nanoseconds() / 1000;
-        vehicle_command_pub_->publish(msg);
-    }
+  void publishLoop()
+  {
+    double vx = 0.0;
+    double wz = 0.0;
+    bool print = false;
 
-    void controlLoop() {
-        auto now = this->get_clock()->now();
-        uint64_t timestamp = now.nanoseconds() / 1000; 
-
-        px4_msgs::msg::OffboardControlMode mode_msg;
-        mode_msg.timestamp = timestamp;
-        mode_msg.velocity = true;
-        offboard_control_mode_pub_->publish(mode_msg);
-
-        px4_msgs::msg::TrajectorySetpoint setpoint_msg;
-        setpoint_msg.timestamp = timestamp;
-        setpoint_msg.position = {NAN, NAN, NAN};
-        setpoint_msg.acceleration = {NAN, NAN, NAN};
-        
-        // 【坚决服从】：全局禁用 yaw
-        setpoint_msg.yaw = NAN; 
-
-        bool is_armed = (arming_state_.load() == px4_msgs::msg::VehicleStatus::ARMING_STATE_ARMED);
-        bool is_offboard = (nav_state_.load() == px4_msgs::msg::VehicleStatus::NAVIGATION_STATE_OFFBOARD);
-
-        switch (bridge_state_) {
-            case BridgeState::INIT_HEARTBEAT: {
-                setpoint_msg.velocity = {0.0f, 0.0f, 0.0f};
-                setpoint_msg.yawspeed = 0.0f;
-                if (++init_counter_ >= 20) bridge_state_ = BridgeState::ARM_AND_SWITCH;
-                break;
-            }
-            case BridgeState::ARM_AND_SWITCH: {
-                setpoint_msg.velocity = {0.0f, 0.0f, 0.0f};
-                setpoint_msg.yawspeed = 0.0f;
-                if (is_armed && is_offboard) bridge_state_ = BridgeState::ACTIVE;
-                else {
-                    int64_t last_send_ns = last_cmd_send_time_ns_.load();
-                    if ((now.nanoseconds() - last_send_ns) > 1e9) {
-                        if (!is_offboard) publish_vehicle_command(px4_msgs::msg::VehicleCommand::VEHICLE_CMD_DO_SET_MODE, 1, 6);
-                        if (is_offboard && !is_armed) publish_vehicle_command(px4_msgs::msg::VehicleCommand::VEHICLE_CMD_COMPONENT_ARM_DISARM, 1.0);
-                        last_cmd_send_time_ns_.store(now.nanoseconds());
-                    }
-                }
-                break;
-            }
-            case BridgeState::ACTIVE: {
-                if ((now - last_turn_key_time_).seconds() > 0.15) {
-                    target_wz_.store(0.0);
-                }
-
-                double raw_vx = target_vx_.load();
-                double raw_wz = target_wz_.load();
-
-                if (std::abs(raw_wz) > 0.01 && raw_vx < 0.2) {
-                    raw_vx = 0.2;
-                }
-
-                const double alpha = 0.3; 
-                smooth_vx_ = alpha * raw_vx + (1.0 - alpha) * smooth_vx_;
-                smooth_wz_ = alpha * raw_wz + (1.0 - alpha) * smooth_wz_;
-
-                double vx = (std::abs(smooth_vx_) > 0.01) ? smooth_vx_ : 0.0;
-                double wz = (std::abs(smooth_wz_) > 0.01) ? smooth_wz_ : 0.0;
-
-                double current_yaw = current_yaw_ned_.load();
-                
-                // 【核心修复：防止 atan2(0,0) 回头跳变】
-                // 如果用户没给速度 (vx = 0)，强制设为 1mm/s 的微小速度。
-                // 这点速度无法克服水的阻力，船不会动；
-                // 但它能保证 velocity 向量永远有效且指向当前船头，彻底废掉 PX4 底层烦人的自动归零(向北)对齐特性。
-                double safe_vx = (std::abs(vx) > 0.01) ? vx : 0.001; 
-
-                setpoint_msg.velocity[0] = safe_vx * cos(current_yaw);
-                setpoint_msg.velocity[1] = safe_vx * sin(current_yaw);
-                setpoint_msg.velocity[2] = 0.0;
-                
-                // 纯偏航角速度输入，完全由你的按键接管
-                setpoint_msg.yawspeed = -wz; 
-                break;
-            }
+    {
+      std::lock_guard<std::mutex> lock(state_mutex_);
+      if (target_wz_ != 0.0) {
+        const double idle = std::chrono::duration<double>(
+          std::chrono::steady_clock::now() - last_turn_time_).count();
+        if (idle >= turn_hold_timeout_) {
+          target_wz_ = 0.0;
+          status_dirty_ = true;
         }
-        
-        trajectory_setpoint_pub_->publish(setpoint_msg);
+      }
+      vx = target_vx_;
+      wz = target_wz_;
+      if (status_dirty_) {
+        print = true;
+        status_dirty_ = false;
+      }
     }
 
-    rclcpp::Subscription<px4_msgs::msg::VehicleOdometry>::SharedPtr px4_odom_sub_;
-    rclcpp::Subscription<px4_msgs::msg::VehicleStatus>::SharedPtr px4_status_sub_;
-    rclcpp::Publisher<px4_msgs::msg::OffboardControlMode>::SharedPtr offboard_control_mode_pub_;
-    rclcpp::Publisher<px4_msgs::msg::TrajectorySetpoint>::SharedPtr trajectory_setpoint_pub_;
-    rclcpp::Publisher<px4_msgs::msg::VehicleCommand>::SharedPtr vehicle_command_pub_;
-    rclcpp::TimerBase::SharedPtr control_timer_;
+    geometry_msgs::msg::Twist msg{};
+    msg.linear.x = vx;
+    msg.angular.z = wz;
+    cmd_vel_pub_->publish(msg);
 
-    BridgeState bridge_state_;
-    int init_counter_;
-    double smooth_vx_{0.0};
-    double smooth_wz_{0.0};
-    std::atomic<int64_t> last_cmd_send_time_ns_;
-    rclcpp::Time last_turn_key_time_;
-    std::atomic<double> current_yaw_ned_;
-    std::atomic<double> target_vx_;
-    std::atomic<double> target_wz_;
-    std::atomic<uint8_t> nav_state_{0};
-    std::atomic<uint8_t> arming_state_{0};
-    struct termios original_termios_;
-    std::thread keyboard_thread_;
+    if (print) {
+      printStatus(vx, wz);
+    }
+  }
+
+  std::string topic_;
+  std::string input_fifo_;
+  double max_linear_vel_{0.60};
+  double max_reverse_vel_{0.35};
+  double max_angular_vel_{0.60};
+  double linear_step_{0.10};
+  double angular_step_{0.20};
+  double publish_rate_{20.0};
+  double turn_hold_timeout_{0.35};
+
+  rclcpp::Publisher<geometry_msgs::msg::Twist>::SharedPtr cmd_vel_pub_;
+  rclcpp::TimerBase::SharedPtr timer_;
+
+  std::mutex state_mutex_;
+  double target_vx_{0.0};
+  double target_wz_{0.0};
+  bool status_dirty_{false};
+  std::chrono::steady_clock::time_point last_turn_time_{};
+
+  std::atomic<bool> running_{false};
+  std::thread keyboard_thread_;
+  struct termios original_termios_{};
+  int original_fcntl_{0};
+  int input_fd_{STDIN_FILENO};
+  bool owns_fifo_fd_{false};
+  bool terminal_configured_{false};
 };
 
-int main(int argc, char *argv[]) {
-    rclcpp::init(argc, argv);
-    rclcpp::spin(std::make_shared<UsvOffboardTest>());
-    rclcpp::shutdown();
-    return 0;
+int main(int argc, char * argv[])
+{
+  rclcpp::init(argc, argv, rclcpp::InitOptions(), rclcpp::SignalHandlerOptions::None);
+  std::signal(SIGINT, signalHandler);
+  std::signal(SIGTERM, signalHandler);
+
+  int exit_code = 0;
+  try {
+    auto node = std::make_shared<KeyboardToPx4>();
+    rclcpp::executors::SingleThreadedExecutor executor;
+    executor.add_node(node);
+    while (rclcpp::ok() && !g_shutdown_requested.load()) {
+      executor.spin_once(50ms);
+    }
+    node->stop();
+    if (rclcpp::ok()) {
+      node->publishZero();
+    }
+    executor.remove_node(node);
+  } catch (const std::exception & ex) {
+    RCLCPP_ERROR(rclcpp::get_logger("keyboard_to_px4"), "%s", ex.what());
+    exit_code = 1;
+  }
+
+  rclcpp::shutdown();
+  return exit_code;
 }

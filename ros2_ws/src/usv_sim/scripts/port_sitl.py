@@ -9,7 +9,7 @@ from launch_ros.actions import Node
 
 
 def add_px4_sensors(world, model, boat):
-    ET.SubElement(world, 'magnetic_field').text = '6e-06 2.3e-05 -4.2e-05'
+    ET.SubElement(world, 'magnetic_field').text = '-2.9037200468e-06 3.69207212335e-05 -2.76691811238e-05'
     base = model.find("link[@name='base_link']")
     for kind, name, suffix, rate in (
         ('imu', 'imu_sensor', 'imu', 250),
@@ -39,12 +39,13 @@ def add_px4_sensors(world, model, boat):
                     dest = ET.SubElement(parent, axis) if axis else parent
                     dest.append(ET.fromstring(
                         f'<noise type="gaussian"><stddev>{deviation}</stddev></noise>'))
-    for kind, system in [('magnetometer', 'Magnetometer'), ('air-pressure', 'AirPressure')]:
-        ET.SubElement(world, 'plugin', filename=f'gz-sim-{kind}-system',
-                      name=f'gz::sim::systems::{system}')
+    ET.SubElement(world, 'plugin', filename='libusv_magnetometer.so',
+                  name='usv::MagnetometerSystem')
+    ET.SubElement(world, 'plugin', filename='gz-sim-air-pressure-system',
+                  name='gz::sim::systems::AirPressure')
 
 
-def sitl_actions(folder, boat, model_file, px4_dir, port, indoor, offboard_delay, ev_topic):
+def sitl_actions(folder, boat, model_file, px4_dir, port, offboard_delay):
     build = Path(px4_dir).expanduser().resolve() / 'build' / 'px4_sitl_default'
     agent = shutil.which('MicroXRCEAgent')
     if not (build/'bin/px4').is_file() or not agent:
@@ -61,13 +62,10 @@ def sitl_actions(folder, boat, model_file, px4_dir, port, indoor, offboard_delay
         'PX4_PARAM_SIM_GZ_EN': '1', 'PX4_PARAM_SIM_GZ_EC_FUNC1': '101',
         'PX4_PARAM_SIM_GZ_EC_FUNC2': '102', 'PX4_PARAM_SIM_GZ_EC_MIN1': '100',
         'PX4_PARAM_SIM_GZ_EC_MIN2': '100', 'PX4_PARAM_SIM_GZ_EC_MAX1': '1000',
+        'PX4_GZ_MAGNETOMETER': 'enu_tesla',
         'PX4_PARAM_SIM_GZ_EC_MAX2': '1000',
         'PX4_PARAM_COM_DISARM_PRFLT': '-1',
     }
-    if indoor:
-        # Horizontal EV position + body velocity. Barometric height, magnetic heading.
-        env.update(PX4_PARAM_EKF2_GPS_CTRL='0', PX4_PARAM_EKF2_EV_CTRL='5',
-                   PX4_PARAM_EKF2_HGT_REF='0', PX4_PARAM_SYS_HAS_GPS='0')
     odometry = Node(package='usv_core', executable='px4_to_nav2',
                     parameters=[{'use_sim_time': True, 'base_height': 0.0}],
                     remappings=[('/fmu/out/vehicle_odometry', '/port_sitl/fmu/out/vehicle_odometry'),
@@ -103,8 +101,7 @@ def sitl_actions(folder, boat, model_file, px4_dir, port, indoor, offboard_delay
                                  for key in ('vehicle_command', 'offboard_control_mode',
                                              'actuator_motors')]])
     adapter = Node(package='usv_sim', executable='port_px4_io.py', namespace=boat,
-                   remappings=[('odom_rf2o', ev_topic)] if indoor and ev_topic != 'odom_rf2o' else [],
-                   parameters=[{'use_sim_time': True, 'model_file': str(model_file), 'indoor': indoor}],
+                   parameters=[{'use_sim_time': True, 'model_file': str(model_file)}],
                    output='screen')
     return [ExecuteProcess(cmd=[agent, 'udp4', '-p', str(port)], output='screen'),
             ExecuteProcess(cmd=[str(build/'bin/px4'), '-d', '-i', '0', '-w', str(root),

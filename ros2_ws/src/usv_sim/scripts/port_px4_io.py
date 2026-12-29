@@ -35,12 +35,8 @@ class PortIO(Node):
         self.last_odom = None
         self.status = None
         self.last_status = None
-        self.indoor = self.declare_parameter('indoor', False).value
         self.position_valid = False
         self.last_position = None
-        self.last_rf2o = None
-        if self.indoor:
-            self.create_subscription(Odometry, 'odom_rf2o', self.on_rf2o, qos_profile_sensor_data)
         self.armed_once = False
         self.last_arm_request = 0.
         prefix = '/port_sitl/fmu'
@@ -51,7 +47,6 @@ class PortIO(Node):
                                  self.on_position, qos_profile_sensor_data)
         self.last_command = None
         self.transport.subscribe(Actuators, f'/{boat}/command/motor_speed', self.on_actuators)
-        self.odom = self.create_publisher(Odometry, 'odom', 10)
         self.create_subscription(Odometry, 'px4_odom', self.on_odom, qos_profile_sensor_data)
         self.create_subscription(Twist, 'guarded_cmd_vel', self.on_command, 10)
         self.create_timer(.04, self.tick)
@@ -61,12 +56,9 @@ class PortIO(Node):
         self.last_status = self.get_clock().now()
         self.armed_once |= msg.arming_state == VehicleStatus.ARMING_STATE_ARMED
 
-    def on_rf2o(self, msg):
-        self.last_rf2o = rclpy.time.Time.from_msg(msg.header.stamp)
-
     def on_position(self, msg):
         self.last_position = self.get_clock().now()
-        self.position_valid = msg.xy_valid and msg.v_xy_valid and (self.indoor or msg.xy_global)
+        self.position_valid = msg.xy_valid and msg.v_xy_valid and msg.xy_global
 
     def arm_when_ready(self):
         # The hardware bridge stops its startup retries on entering Offboard.
@@ -88,10 +80,8 @@ class PortIO(Node):
             self.actuators = tuple(msg.velocity)
             self.output_stamp = self.get_clock().now()
 
-    def on_odom(self, msg):
+    def on_odom(self, _msg):
         self.last_odom = self.get_clock().now()
-        msg.child_frame_id = self.get_namespace().strip('/') + '/base_link'
-        self.odom.publish(msg)
 
     def on_command(self, _msg):
         self.last_command = self.get_clock().now()
@@ -102,8 +92,8 @@ class PortIO(Node):
         def fresh(stamp, limit):
             return stamp is not None and 0 <= (now-stamp).nanoseconds < limit
 
-        located = (fresh(self.last_status, 1_500_000_000) and self.position_valid and fresh(self.last_position, 500_000_000)
-                   and (not self.indoor or fresh(self.last_rf2o, 500_000_000)))
+        located = (fresh(self.last_status, 1_500_000_000) and self.position_valid
+                   and fresh(self.last_position, 500_000_000))
         if located:
             self.arm_when_ready()
         enabled = located and fresh(self.last_command, 500_000_000) and fresh(self.last_odom, 500_000_000)

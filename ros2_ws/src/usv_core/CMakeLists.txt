@@ -14,8 +14,6 @@ find_package(tf2 REQUIRED)
 find_package(tf2_ros REQUIRED)
 find_package(px4_msgs REQUIRED)
 
-include_directories(include)
-
 add_executable(px4_to_nav2 src/px4_to_nav2.cpp)
 ament_target_dependencies(px4_to_nav2 
   rclcpp nav_msgs sensor_msgs geometry_msgs tf2 tf2_ros px4_msgs)
@@ -24,17 +22,13 @@ add_executable(rf2o_to_px4 src/rf2o_to_px4.cpp)
 ament_target_dependencies(rf2o_to_px4 
   rclcpp nav_msgs geometry_msgs tf2 px4_msgs)
 
-add_executable(usv_offboard_test src/usv_offboard_test.cpp)
-ament_target_dependencies(usv_offboard_test 
-  rclcpp px4_msgs tf2)
-
 add_executable(cmd_vel_to_px4 src/cmd_vel_to_px4.cpp)
 ament_target_dependencies(cmd_vel_to_px4
   rclcpp nav_msgs geometry_msgs px4_msgs tf2)
 
 add_executable(keyboard_to_px4 src/keyboard_to_px4.cpp)
-ament_target_dependencies(keyboard_to_px4 
-  rclcpp px4_msgs tf2)
+ament_target_dependencies(keyboard_to_px4
+  rclcpp geometry_msgs)
 
 if(BUILD_TESTING)
   find_package(ament_lint_auto REQUIRED)
@@ -46,7 +40,6 @@ endif()
 install(TARGETS
   px4_to_nav2
   rf2o_to_px4
-  usv_offboard_test
   cmd_vel_to_px4
   keyboard_to_px4
   DESTINATION lib/${PROJECT_NAME}
@@ -57,15 +50,10 @@ install(PROGRAMS
   DESTINATION lib/${PROJECT_NAME}
 )
 
-install(DIRECTORY include/
-  DESTINATION include
-)
-
 install(DIRECTORY
   launch
   config
   rviz2
-  urdf
   DESTINATION share/${PROJECT_NAME}
 )
 

@@ -20,7 +20,8 @@ def seconds(msg):
 class GyroOdom(Node):
     def __init__(self):
         super().__init__('port_rf2o')
-        self.output = self.create_publisher(Odometry, 'odom_aided', 5)
+        output_topic = self.declare_parameter('output_topic', 'odom').value
+        self.output = self.create_publisher(Odometry, output_topic, 5)
         self.create_subscription(Imu, 'imu', self.gyro, qos_profile_sensor_data)
         self.create_subscription(Odometry, 'odom_rf2o', self.laser, qos_profile_sensor_data)
         self.history = deque(maxlen=200)

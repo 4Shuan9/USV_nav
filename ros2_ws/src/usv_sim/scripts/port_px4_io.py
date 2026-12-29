@@ -34,6 +34,7 @@ class PortIO(Node):
         self.output_stamp = None
         self.last_odom = None
         self.status = None
+        self.last_status = None
         self.indoor = self.declare_parameter('indoor', False).value
         self.position_valid = False
         self.last_position = None
@@ -57,6 +58,7 @@ class PortIO(Node):
 
     def on_status(self, msg):
         self.status = msg
+        self.last_status = self.get_clock().now()
         self.armed_once |= msg.arming_state == VehicleStatus.ARMING_STATE_ARMED
 
     def on_rf2o(self, msg):
@@ -100,7 +102,7 @@ class PortIO(Node):
         def fresh(stamp, limit):
             return stamp is not None and 0 <= (now-stamp).nanoseconds < limit
 
-        located = (self.position_valid and fresh(self.last_position, 500_000_000)
+        located = (fresh(self.last_status, 1_500_000_000) and self.position_valid and fresh(self.last_position, 500_000_000)
                    and (not self.indoor or fresh(self.last_rf2o, 500_000_000)))
         if located:
             self.arm_when_ready()

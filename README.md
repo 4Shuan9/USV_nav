@@ -35,6 +35,8 @@ source install/local_setup.bash
 
 ### Harbor simulation
 
+**G10 correction.** Earlier indoor PX4 results were contaminated by simulated pose data on the external vision channel. Use the [current acceptance records](docs/USV_SIM_FREEZE.md) for the isolated configuration. Navigation success is evaluated in the estimated frame and can coexist with substantial physical endpoint error.
+
 Run one command at a time. Choose `catamaran` or `monohull` with `boat:=`. Gazebo and RViz open by default.
 
 ```bash
@@ -54,7 +56,7 @@ For SITL, the launch expects a PX4 build under `~/PX4-Autopilot` by default. Pas
 
 ### Real vessel
 
-Run the bridge and Nav2 in separate terminals after sourcing the workspace. Choose the bridge mode for the available localization sensors.
+Run the sensor bridge, Nav2 and the control bridge in separate sourced terminals. Choose the bridge mode for the available localization sensors.
 
 ```bash
 # Outdoor GPS (false) or indoor LiDAR odometry (true)
@@ -63,9 +65,14 @@ ros2 launch usv_core usv_comp.launch.py indoor_mode:=false
 # Navigation
 ros2 launch usv_core usv_nav2.launch.py
 
+# Velocity bridge only. The operator controls arming and mode selection.
+ros2 launch usv_core usv_control.launch.py
+
 # Optional RViz
 rviz2 -d "$(ros2 pkg prefix --share usv_core)/rviz2/usv_nav2_config.rviz"
 ```
+
+The velocity bridge requires fresh armed Offboard status on `/fmu/out/vehicle_status_v1`. Use `status_topic:=/fmu/out/vehicle_status` for the unversioned interface. No automatic arming, mode change or disarming is issued by this hardware entry point. Verify the onboard failsafe and manual takeover independently. The default pivot bias is 0.15 m/s and is independent of the 0.30 m/s cruise minimum.
 
 The onboard launch resolves both behavior trees from the installed package. Override `serial_device` and `serial_baud` as needed. The hardware bridge defaults to velocity commands. Only the harbor SITL launch selects reversible differential actuator control. Validate on hardware before deployment.
 

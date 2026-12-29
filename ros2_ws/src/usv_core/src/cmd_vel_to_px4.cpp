@@ -70,6 +70,9 @@ public:
     // --- 紧急制动接口 ---
     void emergencyShutdown()
     {
+        resetMotion();
+        controlLoop();
+        if (!sitl_auto_) return;
         RCLCPP_WARN(this->get_logger(), "\033[1;31mShutdown requested. Switching to MANUAL and DISARMING...\033[0m");
         publishVehicleCommand(px4_msgs::msg::VehicleCommand::VEHICLE_CMD_DO_SET_MODE, 1, 1);
         std::this_thread::sleep_for(50ms);
@@ -79,7 +82,7 @@ public:
 
 private:
     using Motors = px4_msgs::msg::ActuatorMotors;
-    bool differential_{false};
+    bool differential_{false}, sitl_auto_{false};
     int64_t last_cmd_{-1}, last_odom_{-1}, last_tick_{-1}, last_status_{-1};
     double timeout_, turn_bias_, surge_{0}, yaw_rate_{0};
     double limit_, dead_, reverse_, span_, mass_, inertia_, xu_, xuu_, nr_, nrr_;
@@ -124,6 +127,9 @@ private:
         rcl_interfaces::msg::ParameterDescriptor fixed;
         fixed.read_only = true;
         differential_ = declare_parameter("differential_drive", false, fixed);
+        sitl_auto_ = declare_parameter("sitl_auto_start", false, fixed);
+        if (sitl_auto_ && (!differential_ || !get_parameter("use_sim_time").as_bool()))
+            throw std::invalid_argument("Automatic startup requires differential SITL and simulation time");
         timeout_ = declare_parameter("cmd_timeout", 0.5, fixed);
         turn_bias_ = declare_parameter("turn_surge_bias", 0.15, fixed);
         if (!std::isfinite(timeout_) || timeout_ <= 0 ||
@@ -200,6 +206,8 @@ private:
     // --- 回调：状态更新 ---
     void vehicleStatusCallback(const px4_msgs::msg::VehicleStatus::SharedPtr msg)
     {
+        if (nav_state_ != msg->nav_state || arming_state_ != msg->arming_state)
+            resetMotion();  // never replay a pre-arm command
         last_status_ = now().nanoseconds();
         nav_state_ = msg->nav_state;
         arming_state_ = msg->arming_state;
@@ -238,13 +246,10 @@ private:
         raw_vx = std::clamp(raw_vx, -max_vel_x_, max_vel_x_);
         raw_vy = std::clamp(raw_vy, -max_vel_y_, max_vel_y_);
 
-        // 4. 原地旋转差速保护
-        if (std::abs(raw_vy) > 0.01 && std::abs(raw_vx) < 0.01) {
-            raw_vx = turn_bias_;
-        }
-
-        // 5. 应用最低启动速度 (解决微调过猛问题)
-        target_vx_ = applyMinStartingVelocity(raw_vx, min_vel_x_);
+        // Pivot compensation has its own calibration, independent of cruise deadband.
+        const bool pivot = msg->linear.x == 0.0 && std::abs(raw_vy) > 0.01;
+        target_vx_ = pivot ? std::min(turn_bias_, max_vel_x_) :
+            applyMinStartingVelocity(raw_vx, min_vel_x_);
         target_vy_ = applyMinStartingVelocity(raw_vy, min_vel_y_);
 
         // 6. 硬件物理前馈纠偏
@@ -342,11 +347,11 @@ private:
         const double dt = last_tick_ < 0 ? 0.0 :
             std::clamp((stamp - last_tick_) * 1e-9, 0., 0.2);
         if (stamp < last_tick_ || !fresh(stamp, last_cmd_) ||
-            (differential_ && (!fresh(stamp, last_odom_) || last_status_ < 0 ||
+            (differential_ && !fresh(stamp, last_odom_)) || last_status_ < 0 ||
              stamp < last_status_ || stamp - last_status_ > 1500000000 ||
-             !std::isfinite(surge_) ||
-             !std::isfinite(yaw_rate_) || nav_state_ != px4_msgs::msg::VehicleStatus::NAVIGATION_STATE_OFFBOARD ||
-             arming_state_ != px4_msgs::msg::VehicleStatus::ARMING_STATE_ARMED))) {
+             (differential_ && (!std::isfinite(surge_) ||
+             !std::isfinite(yaw_rate_))) || nav_state_ != px4_msgs::msg::VehicleStatus::NAVIGATION_STATE_OFFBOARD ||
+             arming_state_ != px4_msgs::msg::VehicleStatus::ARMING_STATE_ARMED) {
             resetMotion();
         }
         last_tick_ = stamp;
@@ -377,15 +382,13 @@ private:
     // --- 任务：1Hz 状态守护守护循环 ---
     void stateGuardLoop()
     {
+        if (!sitl_auto_ || last_status_ < 0 || now().nanoseconds() - last_status_ > 1500000000) return;
         if (!has_entered_offboard_ && nav_state_ != px4_msgs::msg::VehicleStatus::NAVIGATION_STATE_OFFBOARD) {
             RCLCPP_WARN(this->get_logger(), "Attempting initial switch to Offboard mode...");
             publishVehicleCommand(px4_msgs::msg::VehicleCommand::VEHICLE_CMD_DO_SET_MODE, 1, 6);
         }
         
-        if (!has_entered_offboard_ && arming_state_ != px4_msgs::msg::VehicleStatus::ARMING_STATE_ARMED) {
-            RCLCPP_WARN(this->get_logger(), "Vehicle disarmed. Attempting initial Arming...");
-            publishVehicleCommand(px4_msgs::msg::VehicleCommand::VEHICLE_CMD_COMPONENT_ARM_DISARM, 1.0);
-        }
+        // Only the SITL adapter may request arming after localization is valid.
     }
 
     // --- 工具：发布底层命令 ---

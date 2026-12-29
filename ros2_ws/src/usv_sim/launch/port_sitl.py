@@ -82,7 +82,7 @@ def sitl_actions(folder, boat, model_file, px4_dir, port, indoor, offboard_delay
         return float(model.findtext(f"link[@name='motor_{side}_link']/pose").split()[1])
 
     drive = {
-        'use_sim_time': True, 'differential_drive': True,
+        'use_sim_time': True, 'differential_drive': True, 'sitl_auto_start': True,
         'max_vel_x': .75, 'max_vel_y': .42, 'accel_limit_x': .35, 'accel_limit_y': .65,
         'motor_span': offset('port') - offset('stbd'),
         'thrust_limit': float(motor.findtext('limit')),

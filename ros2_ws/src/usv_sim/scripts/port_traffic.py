@@ -82,7 +82,7 @@ class Traffic(Node):
         now = self.get_clock().now().nanoseconds*1e-9
         if len(self.tracks) != 3 or any(not -.1 <= now-v[0] <= .45 for v in self.tracks.values()):
             return 'stale odometry'
-        _, own, _, _ = self.tracks['own']
+        _, own, own_vx, own_vy = self.tracks['own']
         q = own.orientation
         yaw = math.atan2(2*(q.w*q.z+q.x*q.y), 1-2*(q.y*q.y+q.z*q.z))
         speed = cmd.linear.x
@@ -96,8 +96,10 @@ class Traffic(Node):
                 if gap < self.radius + .5*math.hypot(*size) + .15:
                     return name
             return None
-        # Test the intended crossing, even when Nav2 has slowed behind an obstacle.
-        speed = math.copysign(max(.55, abs(speed)), speed)
+        # Account for coasting but do not invent a faster approach at low speed.
+        along = own_vx*math.cos(yaw) + own_vy*math.sin(yaw)
+        if along*speed > 0 and abs(along) > abs(speed):
+            speed = along
         ux, uy = speed*math.cos(yaw), speed*math.sin(yaw)
         for name, size in self.sizes.items():
             _, pose, vx, vy = self.tracks[name]

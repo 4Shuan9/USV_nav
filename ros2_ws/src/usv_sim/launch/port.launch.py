@@ -9,7 +9,8 @@ from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
 from launch_ros.actions import Node
 from launch.actions import DeclareLaunchArgument, OpaqueFunction, RegisterEventHandler, TimerAction
-from launch.event_handlers import OnProcessStart, OnShutdown
+from launch.event_handlers import OnProcessStart, OnShutdown, OnProcessExit
+from launch.actions import Shutdown
 from launch.substitutions import LaunchConfiguration
 
 SCALE = 1.80 / .75
@@ -48,6 +49,10 @@ def enlarge(model, boat):
     for key in ['robot_base_frame', 'odom_topic', 'tf_topic']:
         tag = model.find('plugin/'+key)
         tag.text = tag.text.replace(boat+'_750', boat)
+    # PX4 GZBridge treats the default covariance topic as external vision.
+    # Keep simulator truth off the EKF input even when rf2o is disconnected.
+    publisher = model.find("plugin[odom_topic]")
+    ET.SubElement(publisher, 'odom_covariance_topic').text = f'/{boat}/truth_covariance'
     model.find('pose').text = '0 0 0 0 0 0'
     # Low, virtual horizontal scan plane to detect floating objects below the roof.
     laser = model.find("link/sensor[@type='gpu_lidar']")
@@ -63,6 +68,9 @@ def start(context):
     sitl = LaunchConfiguration('px4_sitl').perform(context) == 'true'
     indoor = not sitl if mode == 'auto' else mode == 'true'
     guard_on = LaunchConfiguration('traffic_guard').perform(context) == 'true'
+    lidar_range = float(LaunchConfiguration('lidar_range').perform(context))
+    if not 1 <= lidar_range <= 100:
+        raise ValueError('lidar_range must be between 1 and 100 m')
     noise = float(LaunchConfiguration('lidar_noise').perform(context))
     blind = float(LaunchConfiguration('rear_blind_deg').perform(context))
     if not (0 <= noise <= 1 and 0 <= blind <= 180):
@@ -97,6 +105,7 @@ def start(context):
         sensor = model.find("link/sensor[@type='gpu_lidar']")
         if sitl and indoor:
             sensor.find('update_rate').text = '20'
+        sensor.find('lidar/range/max').text = str(lidar_range)
         if noise:
             sensor.find('lidar').append(ET.fromstring(
                 f'<noise><type>gaussian</type><mean>0</mean><stddev>{noise}</stddev></noise>'))
@@ -190,11 +199,20 @@ def start(context):
             int(LaunchConfiguration('xrce_port').perform(context)), indoor, delays[2])
     else:
         propulsion = controls((boat,), model_file, [('cmd_vel', 'guarded_cmd_vel')])
-    return [RegisterEventHandler(OnShutdown(on_shutdown=[
+    ready = Node(package='usv_sim', executable='port_ready.py', namespace=boat,
+                 parameters=[{'use_sim_time': True}], output='screen')
+
+    def start_navigation(event, context):
+        if context.is_shutdown:
+            return []
+        return nodes if event.returncode == 0 else [Shutdown(reason='Harbor readiness failed')]
+
+    return [RegisterEventHandler(OnProcessExit(target_action=ready, on_exit=start_navigation)),
+            RegisterEventHandler(OnShutdown(on_shutdown=[
                 OpaqueFunction(function=lambda ctx: tmp.cleanup())])),
             *launch.entities, *localization, guard,
             *propulsion,
-            TimerAction(period=delays[1], actions=nodes)]
+            TimerAction(period=delays[1], actions=[ready])]
 
 
 def generate_launch_description():
@@ -205,6 +223,7 @@ def generate_launch_description():
         DeclareLaunchArgument('rf2o_delay', default_value='2.0'),
         DeclareLaunchArgument('nav2_delay', default_value='4.0'),
         DeclareLaunchArgument('offboard_delay', default_value='8.0'),
+        DeclareLaunchArgument('lidar_range', default_value='16.0'),
         DeclareLaunchArgument('lidar_noise', default_value='0.0'),
         DeclareLaunchArgument('rear_blind_deg', default_value='0'),
         DeclareLaunchArgument('indoor_mode', default_value='auto', choices=['auto', 'true', 'false'],

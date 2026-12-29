@@ -11,7 +11,8 @@
 | `monohull_750` | 本工程 0.75 m 单体艇模型（港口入口缩放至 1.80 m）；船壳轮廓改自 [IAcquaBotSim](https://github.com/BraJavSa/IAcquaBotSim)（`usv_description/models/WAM-V-Base/mesh/balsa.dae`），螺旋桨复用 `blueboat_750` | `monohull_750/` |
 | `port_watercraft` | [Kenney Watercraft Kit 2.1](https://www.kenney.nl)，CC0 1.0；港口货船、集装箱、拖船、巡逻快艇与摆渡客船网格 | `port_watercraft/`（含 `License.txt`） |
 | 港口岸线与栈桥 | 由 `ros2_ws/src/usv_sim/scripts/basin.py` 按几何原语程序化生成 | 运行时生成临时 `.obj`/`.mtl` |
-| 水面贴图 | 本工程港口水面 albedo 贴图 | `sim/worlds/textures/harbor_water.png` |
+| 水面贴图 | 本工程港口水面 albedo 与程序生成法线贴图 | `sim/worlds/textures/harbor_water.png`、`harbor_water_normal.png` |
+| `forest_rock_01`、`forest_rock_03` | 源自 `UAV_lumberjack`（Forest Nature Set）的纯视觉水底灰石模型（无碰撞体，仅用于渲染） | `forest_rock_01/`、`forest_rock_03/` |
 
 > 各模型质量、惯量、附加质量与水动力阻尼均为用于导航联调的仿真估计值，未经过实船辨识。
 

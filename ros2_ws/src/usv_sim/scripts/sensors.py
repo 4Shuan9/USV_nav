@@ -48,7 +48,8 @@ def scene(share, path, environment, selected):
         <surface_model>EARTH_WGS84</surface_model><world_frame_orientation>ENU</world_frame_orientation>
         <latitude_deg>24.5</latitude_deg><longitude_deg>118.1</longitude_deg>
         <elevation>0</elevation><heading_deg>0</heading_deg></spherical_coordinates>"""))
-    for kind, cls in [('sensors','Sensors'), ('imu','Imu'), ('navsat','NavSat')]:
+    for kind, cls in [('sensors', 'Sensors'), ('imu', 'Imu'), ('navsat', 'NavSat'),
+                      ('apply-link-wrench', 'ApplyLinkWrench')]:
         p = ET.SubElement(world, 'plugin', filename=f'gz-sim-{kind}-system',
                           name=f'gz::sim::systems::{cls}')
         if kind == 'sensors':
@@ -73,8 +74,8 @@ def sensor_actions(share, folder, boat, environment, selected, traffic, remappin
     camera = '5 -19 26 0 0.923 1.828'
     gui = (share/'worlds/gui.config').read_text()
     gui_file = path.with_suffix('.config')
-    gui_file.write_text(gui.replace('@WIDTH@', '830').replace('@HEIGHT@', '845')
-                    .replace('@CAMERA@', camera))
+    gui_file.write_text(gui.replace('@WIDTH@', '920').replace('@HEIGHT@', '845')
+                        .replace('@CAMERA@', camera).replace('@BOAT@', boat))
     gz = ExecuteProcess(cmd=['gz','sim','-r', *(['-s'] if headless else ['--gui-config',str(gui_file)]),str(path)],output='screen')
     channels = ['/clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock']
     channels.extend(f'/{boat}/{topic}@{ros}[gz.msgs.{msg}' for topic, (ros, msg) in CHANNELS.items())

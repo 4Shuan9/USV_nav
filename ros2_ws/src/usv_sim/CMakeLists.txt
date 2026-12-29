@@ -21,11 +21,25 @@ target_compile_features(usv_magnetometer PRIVATE cxx_std_17)
 target_link_libraries(usv_magnetometer PRIVATE gz-sim8::gz-sim8 gz-sensors8::magnetometer gz-plugin2::register)
 install(TARGETS usv_magnetometer LIBRARY DESTINATION lib)
 
+# Gazebo GUI waterline trajectory ribbon overlay.
+find_package(gz-gui8 REQUIRED)
+find_package(gz-rendering8 REQUIRED)
+find_package(gz-transport13 REQUIRED)
+find_package(Qt5 REQUIRED COMPONENTS Core Quick)
+add_library(UsvTrail SHARED src/UsvTrail.cc src/usv_trail.qrc)
+target_compile_features(UsvTrail PRIVATE cxx_std_17)
+set_target_properties(UsvTrail PROPERTIES AUTOMOC ON AUTORCC ON)
+target_link_libraries(UsvTrail PRIVATE gz-gui8::gz-gui8 gz-rendering8::gz-rendering8
+  gz-transport13::gz-transport13 gz-plugin2::register Qt5::Core Qt5::Quick)
+install(TARGETS UsvTrail LIBRARY DESTINATION lib)
+
 # Keep Gazebo assets at the repository root, alongside ros2_ws.
 install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/../../../sim/models/blueboat_750"
   "${CMAKE_CURRENT_SOURCE_DIR}/../../../sim/models/catamaran_750"
   "${CMAKE_CURRENT_SOURCE_DIR}/../../../sim/models/monohull_750"
   "${CMAKE_CURRENT_SOURCE_DIR}/../../../sim/models/port_watercraft"
+  "${CMAKE_CURRENT_SOURCE_DIR}/../../../sim/models/forest_rock_01"
+  "${CMAKE_CURRENT_SOURCE_DIR}/../../../sim/models/forest_rock_03"
   DESTINATION share/${PROJECT_NAME}/models)
 install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/../../../sim/worlds"
   DESTINATION share/${PROJECT_NAME})

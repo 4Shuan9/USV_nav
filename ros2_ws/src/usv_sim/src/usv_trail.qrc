@@ -1,0 +1,5 @@
+<RCC>
+  <qresource prefix="/UsvTrail">
+    <file>UsvTrail.qml</file>
+  </qresource>
+</RCC>

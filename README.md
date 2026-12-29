@@ -1,6 +1,6 @@
 # USV_nav
 
-Mapless autonomous navigation for an unmanned surface vehicle built with ROS 2 Humble, PX4, and Nav2.
+Mapless autonomous navigation for an unmanned surface vehicle built with ROS 2 Humble, PX4, Gazebo, and Nav2.
 
 <p align="center">
   <img width="46%" alt="USV autonomous navigation, overhead view" src="images/usv_nav_overhead.gif" />
@@ -9,104 +9,114 @@ Mapless autonomous navigation for an unmanned surface vehicle built with ROS 2 H
 
 ## Key Features
 
-- Shared Gazebo harbor with PX4 SITL (GNSS + IMU + compass) for catamaran and monohull vessels.
-- Three decoupled terminals: simulation (hull), perception (GNSS default / LiDAR backup), and control (Nav2 default / keyboard).
-- Isolated real-vessel entry points with optional indoor `rf2o` fallback.
+* **Shared Gazebo Harbor:** PX4 SITL simulation with GNSS, IMU, compass, and moving harbor traffic for both catamaran and monohull vessels.
+* **Three Decoupled Terminals:** Separate launch files for simulation (hull selection), perception (GNSS default / LiDAR backup), and control (Nav2 default / keyboard teleop).
+* **GNSS Standard & Indoor Backup:** Uses PX4 EKF2 localization with LiDAR obstacle avoidance by default, while keeping `rf2o_laser_odometry` as an indoor/GNSS-denied fallback.
+* **Isolated Real-Vessel Entry Points:** Dedicated `usv_core` launch files keep hardware runs free of simulation environment variables and leave arming/Offboard control with the operator.
 
-## Requirements
+## System Requirements
 
 | Component | Version |
-| --- | --- |
-| OS | Ubuntu 22.04 |
-| ROS & Nav2 | ROS 2 Humble, Nav2 1.1.20, RViz2 |
-| Simulator | Gazebo Harmonic (gz-sim 8), `ros_gzharmonic_bridge` |
-| Indoor Odometry | `rf2o_laser_odometry` |
-| Autopilot & DDS | PX4 v1.16.2, Micro XRCE-DDS Agent 2.4.3, matching `px4_msgs` |
+| :--- | :--- |
+| Ubuntu | 22.04 |
+| ROS 2 | Humble |
+| Nav2 | 1.1.20 |
+| PX4 Autopilot | 1.16.2 |
+| px4_msgs | release/1.16 |
+| Micro-XRCE-DDS-Agent | 2.4.3 |
+| Gazebo | Harmonic |
+| ros_gz_bridge | gzharmonic |
+| rf2o_laser_odometry | Humble (optional, indoor backup) |
 
-## Build
+## Quick Start Guide
 
-For a fresh PX4 v1.16.2 checkout, apply the magnetometer interface patch once and rebuild `px4_sitl_default`:
+### Build
+
+For a new PX4 checkout, apply the magnetometer interface patch once and rebuild PX4:
 
 ```bash
 git -C ~/PX4-Autopilot apply ~/USV_nav/sim/px4_magnetometer.patch
-make -C ~/PX4-Autopilot px4_sitl_default
+cd ~/PX4-Autopilot
+make px4_sitl_default -j2
 ```
 
-Build `px4_msgs` and `rf2o_laser_odometry` in `~/ros2_ws` first, then build this workspace:
+Build the ROS packages:
+
+```bash
+cd ~/USV_nav/ros2_ws
+source /opt/ros/humble/setup.bash
+source ~/ros2_ws/install/setup.bash
+CMAKE_BUILD_PARALLEL_LEVEL=2 colcon build --symlink-install
+source install/setup.bash
+```
+
+`~/ros2_ws` is the dependency workspace containing `px4_msgs` (and optional `rf2o_laser_odometry`).
+Adjust it to your installation. Load the following environment in each new terminal:
 
 ```bash
 source /opt/ros/humble/setup.bash
-source ~/ros2_ws/install/local_setup.bash
-cd ~/USV_nav/ros2_ws
-colcon build --packages-up-to usv_sim
-source install/local_setup.bash
+source ~/ros2_ws/install/setup.bash
+source ~/USV_nav/ros2_ws/install/setup.bash
 ```
 
-## Simulation
+### Run
 
-Run one vessel at a time across three terminals (`px4_dir` defaults to `~/PX4-Autopilot`). Terminals 2 and 3 automatically detect the active hull from Terminal 1. Set the same `ROS_DOMAIN_ID` and `GZ_PARTITION` in all terminals if running alongside other ROS/Gazebo stacks.
+Run one vessel at a time across three separate terminals (set the same `ROS_DOMAIN_ID` and `GZ_PARTITION` in all terminals if running alongside other ROS/Gazebo stacks):
 
 ```bash
-# Terminal 1 — Simulation & PX4 SITL (default: catamaran; switch with boat:=monohull)
+# 1. Simulation, PX4 SITL and DDS agent (default: catamaran; switch with boat:=monohull)
 ros2 launch usv_sim sim.launch.py
 
-# Terminal 2 — Perception & RViz (default: GNSS + LiDAR obstacle avoidance; indoor backup: mode:=lidar)
+# 2. Perception and RViz (default: GNSS + LiDAR obstacle avoidance; indoor backup: mode:=lidar)
 ros2 launch usv_sim perception.launch.py
 
-# Terminal 3 — Control (default: Nav2; manual teleop: mode:=keyboard)
+# 3. Control (default: Nav2; manual teleop: mode:=keyboard)
 ros2 launch usv_sim control.launch.py
 ```
 
-Send targets via **Nav2 Goal** or the **Navigation 2** panel in RViz.
+Terminals 2 and 3 automatically detect the active hull from Terminal 1. Send targets via **Nav2 Goal** or the **Navigation 2** panel in RViz.
 
-### Options
+## Options
 
-| Argument | Launch File | Default | Description |
-| --- | --- | --- | --- |
-| `boat` | `sim` | `catamaran` | `catamaran` or `monohull` (auto-detected by `perception` / `control`) |
-| `mode` | `perception` | `gnss` | `gnss` (standard PX4 EKF2) or `lidar` (indoor `rf2o` backup) |
-| `gyro_aid` | `perception` | `true` | Align `rf2o` increments with gyro yaw when `mode:=lidar` |
-| `rviz` | `perception` | `true` | Launch RViz2 |
-| `mode` | `control` | `nav` | `nav` (autonomous Nav2) or `keyboard` (interactive teleop) |
-| `traffic_guard` | `sim` | `true` | Yield to moving harbor traffic (`false` for LiDAR-only avoidance) |
-| `headless` | `sim` | `false` | Run Gazebo server without GUI |
-| `px4_dir`, `xrce_port` | `sim` | `~/PX4-Autopilot`, `8896` | PX4 root directory and DDS UDP port |
-
-Run `ros2 launch usv_sim <file> --show-args` for all arguments.
+| Selection | Command option |
+|:---:|---|
+| Vessel hull | Simulation: `boat:=catamaran` (default) or `boat:=monohull` |
+| Perception mode | Perception: `mode:=gnss` (default) or `mode:=lidar` (indoor `rf2o` backup) |
+| Gyro-aided `rf2o` | Perception: `gyro_aid:=true` (default) or `gyro_aid:=false` |
+| RViz window | Perception: `rviz:=true` (default) or `rviz:=false` |
+| Control mode | Control: `mode:=nav` (default) or `mode:=keyboard` (interactive teleop) |
+| Harbor traffic guard | Simulation: `traffic_guard:=true` (default) or `traffic_guard:=false` |
+| Headless simulation | Simulation: `headless:=true` |
+| PX4 / DDS overrides | Simulation: `px4_dir:=~/PX4-Autopilot`, `xrce_port:=8896` |
 
 ## Real Vessel
 
 Open fresh terminals without simulation environment variables (`ROS_DOMAIN_ID`, `GZ_PARTITION`):
 
 ```bash
-ros2 launch usv_core usv_comp.launch.py indoor_mode:=false   # sensor & DDS bridge (true for indoor rf2o)
-ros2 launch usv_core usv_nav2.launch.py                      # Nav2 stack
-ros2 launch usv_core usv_control.launch.py                   # velocity bridge
-rviz2 -d "$(ros2 pkg prefix --share usv_core)/rviz2/usv_nav2_config.rviz"  # optional
+# 1. Sensor and DDS bridge (default: outdoor GPS; indoor rf2o backup: indoor_mode:=true)
+ros2 launch usv_core usv_comp.launch.py indoor_mode:=false
+
+# 2. Nav2 stack
+ros2 launch usv_core usv_nav2.launch.py
+
+# 3. Velocity bridge (never auto-arms or disarms)
+ros2 launch usv_core usv_control.launch.py
+
+# Optional: RViz2
+rviz2 -d "$(ros2 pkg prefix --share usv_core)/rviz2/usv_nav2_config.rviz"
 ```
 
-- Arming, Offboard mode, and disarming stay with the operator (`usv_control.launch.py` never auto-arms or disarms).
-- Defaults: `status_topic:=/fmu/out/vehicle_status_v1` (use `/fmu/out/vehicle_status` if unversioned), `serial_device:=/dev/ttyS7`, `serial_baud:=1500000`.
-- Uses velocity commands on hardware (`turn_surge_bias:=0.15` m/s); direct reversible actuator mode is SITL-only.
+Defaults: `status_topic:=/fmu/out/vehicle_status_v1` (use `/fmu/out/vehicle_status` if unversioned), `serial_device:=/dev/ttyS7`, `serial_baud:=1500000`, `turn_surge_bias:=0.15` m/s.
 
-## Keyboard Teleop
-
-In simulation, launch Terminal 3 with `ros2 launch usv_sim control.launch.py mode:=keyboard`. On the real vessel (while armed in Offboard, without concurrent Nav2 goals), run:
+For manual keyboard teleop on the real vessel (armed in Offboard, without concurrent Nav2 goals):
 
 ```bash
 ros2 run usv_core keyboard_to_px4
 ```
 
-Keys: `W`/`S` or `Up`/`Down` forward/reverse · `A`/`Q`/`Left` turn left · `D`/`E`/`Right` turn right · `Space`/`X` stop · `Esc`/`Ctrl+C` stop & exit. Override limits with `cmd_vel_topic`, `max_linear_vel`, `max_reverse_vel`, and `max_angular_vel`.
+Keys: `W`/`S` or `Up`/`Down` forward/reverse · `A`/`Q`/`Left` turn left · `D`/`E`/`Right` turn right · `Space`/`X` stop · `Esc`/`Ctrl+C` stop & exit.
 
-## Repository Layout
-
-| Path | Contents |
-| --- | --- |
-| `ros2_ws/src/usv_core/` | PX4 bridges, localization, keyboard teleop, and real-vessel Nav2 config |
-| `ros2_ws/src/usv_sim/` | Harbor launch, Gazebo plugins, propulsion, and simulation Nav2 config |
-| `sim/` | Vessel/traffic models, world templates, textures, and GUI layout |
-| `docs/` | Interface notes and development documentation |
-| `images/` | Navigation demo GIFs |
+---
 
 See [docs/interface.md](docs/interface.md) · [sim/models/SOURCE.md](sim/models/SOURCE.md) · [docs/USV_开发文档.pdf](docs/USV_开发文档.pdf) · [LICENSE](LICENSE)

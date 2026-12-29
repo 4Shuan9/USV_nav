@@ -20,8 +20,9 @@ def numbers(values):
 
 
 class Landscape:
-    def __init__(self, world, name="basin"):
+    def __init__(self, world, name="basin", visibility_flags=None):
         self.name = name
+        self.visibility_flags = visibility_flags
         model = ET.SubElement(world, 'model', name=name)
         ET.SubElement(model, 'static').text = 'true'
         self.link = ET.SubElement(model, 'link', name='shore')
@@ -114,18 +115,116 @@ class Landscape:
             for key in ['ambient', 'diffuse']:
                 ET.SubElement(mat, key).text = numbers(rgb + [1])
             ET.SubElement(mat, 'specular').text = '.035 .035 .035 1'
+            if self.visibility_flags is not None:
+                ET.SubElement(visual, 'visibility_flags').text = str(self.visibility_flags)
+
+
+def seabed_z(x, y):
+    """Smooth irregular bowl seabed from z=-2.35 m at center to -0.50 m at the rim."""
+    u = min(1.0, hypot(x, y) / RADIUS)
+    base = -2.35 + 1.85 * (u ** 1.65)
+    ripple = (1.0 - u * u) * (
+        0.14 * sin(0.32 * x + 0.21 * y) * cos(0.27 * y - 0.19 * x)
+        + 0.08 * sin(0.65 * x - 0.48 * y + 1.1)
+    )
+    return base + ripple
+
+
+def seabed(world, folder):
+    """Visual-only bowl seabed hidden from gpu_lidar (visibility_flags=2)."""
+    sb = Landscape(world, 'seabed', visibility_flags=2)
+    radii = [0.0, 2.2, 4.4, 6.6, 8.8, 11.0, 13.0, 14.6, 15.6, 16.15]
+    n = 72
+    center = (0.0, 0.0, seabed_z(0.0, 0.0))
+
+    def ring_color(r_outer):
+        if r_outer <= 6.6:
+            return '2d4b54'
+        if r_outer <= 11.0:
+            return '536e6b'
+        if r_outer <= 14.6:
+            return '868978'
+        return 'b0a084'
+
+    prev = None
+    for r in radii[1:]:
+        cur = [(r * cos(tau * i / n), r * sin(tau * i / n), seabed_z(r * cos(tau * i / n), r * sin(tau * i / n)))
+               for i in range(n)]
+        color = ring_color(r)
+        if prev is None:
+            for i in range(n):
+                j = (i + 1) % n
+                sb.faces[color].append((center, cur[i], cur[j]))
+        else:
+            for i in range(n):
+                j = (i + 1) % n
+                sb.faces[color].append((prev[i], cur[i], cur[j], prev[j]))
+        prev = cur
+    sb.save(folder)
+
+
+def underwater_rocks(world, rng):
+    """Evenly and randomly scatter 16 small-to-medium grey seabed rocks."""
+    rock_heights = {1: 0.899, 3: 1.111}
+    model = ET.SubElement(world, 'model', name='seabed_rocks')
+    ET.SubElement(model, 'static').text = 'true'
+    link = ET.SubElement(model, 'link', name='rocks')
+
+    target_count = 16
+    r_min, r_max = 1.4, 14.8
+    r_min_frac_sq = (r_min / r_max) ** 2
+    placed = []
+    min_dist = 4.0
+
+    for _round in range(6):
+        if len(placed) >= target_count:
+            break
+        for _attempt in range(300):
+            if len(placed) >= target_count:
+                break
+            a = rng.uniform(0.0, tau)
+            r = sqrt(rng.uniform(r_min_frac_sq, 1.0)) * r_max
+            x, y = r * cos(a), r * sin(a)
+            if y < -11.8 and abs(x) < 6.0:
+                continue
+            if hypot(x - 9.3, y - 6.6) < 2.35:
+                continue
+            if any(hypot(x - px, y - py) < min_dist for px, py in placed):
+                continue
+            placed.append((x, y))
+        min_dist *= 0.88
+
+    for idx, (x, y) in enumerate(placed):
+        kind = rng.choice((1, 3))
+        h = rock_heights[kind]
+        zb = seabed_z(x, y)
+        desired = rng.uniform(0.24, 0.50)
+        scale = min(desired, (-0.38 - zb) / max(0.3, h - 0.08))
+        if scale < 0.14:
+            continue
+        z = zb - 0.08 * scale
+        roll = pi / 2 + rng.uniform(-0.14, 0.14)
+        pitch = rng.uniform(-0.14, 0.14)
+        yaw = rng.uniform(0.0, tau)
+        vis = ET.SubElement(link, 'visual', name=f'rock_{idx}')
+        ET.SubElement(vis, 'pose').text = numbers((x, y, z, roll, pitch, yaw))
+        mesh = ET.SubElement(ET.SubElement(vis, 'geometry'), 'mesh')
+        ET.SubElement(mesh, 'uri').text = f'model://forest_rock_0{kind}/meshes/forest_rock_0{kind}.glb'
+        ET.SubElement(mesh, 'scale').text = numbers((scale, scale, scale))
+        ET.SubElement(vis, 'cast_shadows').text = 'false'
+        ET.SubElement(vis, 'visibility_flags').text = '2'
 
 
 def shore(p):
-    # Surfaces run radially outwards. The outer disk underlies the water.
-    p.lathe(0, 0, [(-1.3, 23.3), (-1.1, 23.55), (-.55, 23.55)], INK, 128)
+    # Outer skirt has no flat bottom cap so it does not intersect the bowl seabed.
+    p.lathe(0, 0, [(-1.3, 23.3), (-1.1, 23.55), (-.55, 23.55)], INK, 128, False)
     p.lathe(0, 0, [(-.55, 23.55), (.35, 23.55), (.48, 23.42)], 'a99270', 128, False)
     for r, end, color in [(16, 16.23, TRIM), (16.23, 17.9, 'c3bdb0'),
                           (17.9, 18.04, TRIM), (18.04, 23.42, '84ad72')]:
         p.lathe(0, 0, [(GROUND, end), (GROUND, r)], color, 128, False)
-    # Inside faces must point towards the basin.
+    # Inside faces must point towards the basin and extend below the seabed rim.
     p.lathe(0, 0, [(.48, RADIUS), (.38, RADIUS)], TRIM, 128, False)
-    p.lathe(0, 0, [(.38, 16), (-.55, 16)], STONE, 128, False)
+    p.lathe(0, 0, [(.38, 16), (-1.05, 16)], STONE, 128, False)
     for i in range(64):
         a = tau*i/64
         p.obstacle(16.18*cos(a), 16.18*sin(a), .04, (.36, 1.62, .88), a)
@@ -148,7 +247,7 @@ def pier(p):
         def offset(u, v):
             return x+u*cos(angle)-v*sin(angle), y+u*sin(angle)+v*cos(angle)
         p.obstacle(x, y, .09, (length, width, .60), angle)
-        p.box(x, y, .10, length, width-.08, .48, '443329', angle)
+        p.box(x, y, .04, length, width-.08, .56, '443329', angle)
         count = round(length/.21)
         for i in range(count):
             u = length*((i+.5)/count-.5)
@@ -158,7 +257,7 @@ def pier(p):
         for side in (-1, 1):
             for u in ([-3.62, -1.96, 1.06, 3.62] if head else [-1.38, 1.38]):
                 a, b = offset(u, side*(width/2-.11))
-                p.lathe(a, b, [(.34, .083), (.665, .083), (.69, .069)], '59341e')
+                p.lathe(a, b, [(seabed_z(a, b) - .15, .083), (.665, .083), (.69, .069)], '59341e')
                 p.lathe(a, b, [(.63, .086), (.665, .086)], TRIM)
 
 
@@ -252,7 +351,7 @@ def freight(world, folder):
     for (y0, x0, e0), (y1, x1, e1) in zip(sections, sections[1:]):
         p.faces['b8b8ae'].append([(x0, y0, .481), (e0, y0, .481),
                                   (e1, y1, .481), (x1, y1, .481)])
-        p.faces[STONE].append([(e0, y0, -.32), (e1, y1, -.32),
+        p.faces[STONE].append([(e0, y0, -1.25), (e1, y1, -1.25),
                                (e1, y1, .481), (e0, y0, .481)])
         for j in range(4):
             t = (j+.5)/4
@@ -280,7 +379,7 @@ def freight(world, folder):
 def lighthouse(p, rng):
     x, y = 9.3, 6.6
     p.obstacle(x, y, .15, (2.02, 1.1))
-    p.lathe(x, y, [(-.44, 1.98), (.62, 1.81), (.73, 1.64)], '82938f', 24)
+    p.lathe(x, y, [(-1.85, 2.35), (-.44, 1.98), (.62, 1.81), (.73, 1.64)], '82938f', 24)
     for i in range(22):
         a = tau*i/22
         r = rng.uniform(.22, .405)
@@ -329,7 +428,7 @@ def causeway(p, x, y):
             for j in range(12):
                 p.faces[TRIM].append((last[j], row[j], row[j+1], last[j+1]))
             for a, b in [(last[0], row[0]), (row[-1], last[-1])]:
-                for upper, lower, paint in [(0, .095, TRIM), (.095, 1.1, STONE)]:
+                for upper, lower, paint in [(0, .095, TRIM), (.095, 2.0, STONE)]:
                     p.faces[paint].append([(q[0], q[1], q[2]-depth)
                                            for q, depth in [(a, lower), (b, lower),
                                                             (b, upper), (a, upper)]])
@@ -361,13 +460,23 @@ def bench(p, angle):
 def populate(world, share, folder):
     water = world.find("model[@name='Water']/link/visual")
     water.find('geometry/plane/size').text = '32.2 32.2'
-    water.find('transparency').text = '0'
+    water.find('transparency').text = '0.25'
+    if water.find('cast_shadows') is None:
+        ET.SubElement(water, 'cast_shadows').text = 'false'
+    else:
+        water.find('cast_shadows').text = 'false'
+    if water.find('visibility_flags') is None:
+        ET.SubElement(water, 'visibility_flags').text = '2'
+    else:
+        water.find('visibility_flags').text = '2'
     mat = water.find('material')
-    mat.find('ambient').text = mat.find('diffuse').text = '1 1 1 1'
+    mat.find('ambient').text = mat.find('diffuse').text = '0.92 0.98 1.0 1'
+    mat.find('specular').text = '0.35 0.42 0.45 1'
     metal = ET.SubElement(ET.SubElement(mat, 'pbr'), 'metal')
     ET.SubElement(metal, 'albedo_map').text = (share/'worlds/textures/harbor_water.png').as_uri()
-    ET.SubElement(metal, 'metalness').text = '0'
-    ET.SubElement(metal, 'roughness').text = '.72'
+    ET.SubElement(metal, 'normal_map').text = (share/'worlds/textures/harbor_water_normal.png').as_uri()
+    ET.SubElement(metal, 'metalness').text = '0.06'
+    ET.SubElement(metal, 'roughness').text = '0.16'
     ET.SubElement(world.find('scene'), 'origin_visual').text = 'false'
     world.find('scene/ambient').text = '.67 .72 .78 1'
     world.find('scene/background').text = '.77 .86 .91 1'
@@ -375,6 +484,8 @@ def populate(world, share, folder):
     p = Landscape(world)
     rng = Random(72)
     shore(p)
+    seabed(world, folder)
+    underwater_rocks(world, rng)
     with p.scale_scenery(.45, 18.55, .60):
         station(p)
     port(world, p)

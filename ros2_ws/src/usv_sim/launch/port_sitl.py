@@ -44,7 +44,7 @@ def add_px4_sensors(world, model, boat):
                       name=f'gz::sim::systems::{system}')
 
 
-def sitl_actions(folder, boat, model_file, px4_dir, port, indoor, offboard_delay):
+def sitl_actions(folder, boat, model_file, px4_dir, port, indoor, offboard_delay, ev_topic):
     build = Path(px4_dir).expanduser().resolve() / 'build' / 'px4_sitl_default'
     agent = shutil.which('MicroXRCEAgent')
     if not (build/'bin/px4').is_file() or not agent:
@@ -103,6 +103,7 @@ def sitl_actions(folder, boat, model_file, px4_dir, port, indoor, offboard_delay
                                  for key in ('vehicle_command', 'offboard_control_mode',
                                              'actuator_motors')]])
     adapter = Node(package='usv_sim', executable='port_px4_io.py', namespace=boat,
+                   remappings=[('odom_rf2o', ev_topic)] if indoor and ev_topic != 'odom_rf2o' else [],
                    parameters=[{'use_sim_time': True, 'model_file': str(model_file), 'indoor': indoor}],
                    output='screen')
     return [ExecuteProcess(cmd=[agent, 'udp4', '-p', str(port)], output='screen'),

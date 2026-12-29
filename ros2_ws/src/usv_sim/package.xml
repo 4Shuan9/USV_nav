@@ -1,7 +1,7 @@
 <?xml version="1.0"?>
 <package format="3">
   <name>usv_sim</name>
-  <version>0.3.0</version>
+  <version>0.4.0</version>
   <description>Gazebo vessel models and thrust response for USV_nav.</description>
   <maintainer email="ashuang1999@qq.com">ashuang</maintainer>
   <license>Unspecified (see model.config for upstream asset credits)</license>

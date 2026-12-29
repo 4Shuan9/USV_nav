@@ -7,7 +7,13 @@ Mapless autonomous navigation for an unmanned surface vehicle using ROS 2 Humble
   <img width="46%" alt="USV autonomous navigation, waterline view" src="images/usv_nav_waterline.gif" />
 </p>
 
-## System requirements
+## Key Features
+
+- One harbor for a catamaran and a monohull, with moving traffic and differential thrust.
+- Nav2 waypoint navigation with standalone rf2o, indoor PX4 fusion or outdoor PX4 GNSS.
+- Separate simulation and real-vessel launch files. The simulator uses its own PX4 namespace.
+
+## System Requirements
 
 | Component | Validated setup |
 | --- | --- |
@@ -17,44 +23,71 @@ Mapless autonomous navigation for an unmanned surface vehicle using ROS 2 Humble
 | Indoor localization | rf2o_laser_odometry |
 | Indoor / outdoor SITL | PX4 v1.16.2, Micro XRCE-DDS Agent 2.4.3, matching px4_msgs |
 
-See the [release guide](docs/USV_SIM_FREEZE.md) for dependency revisions, the stock PX4 build and acceptance records.
+See the [release guide](docs/validation/harbor.md) for dependency revisions, the stock PX4 build and acceptance records.
 
-## Quick start
+## Quick Start Guide
 
 ### Build
 
-Build `px4_msgs` and `rf2o_laser_odometry` in the shared ROS 2 workspace first. From this repository's root, run:
+Build `px4_msgs` and `rf2o_laser_odometry` in the shared ROS 2 workspace first. Build from the project workspace.
 
 ```bash
 source /opt/ros/humble/setup.bash
 source ~/ros2_ws/install/local_setup.bash
-cd ros2_ws
+cd ~/USV_nav/ros2_ws
 colcon build --packages-up-to usv_sim
 source install/local_setup.bash
 ```
 
-### Harbor simulation
+### Run
 
-**G10 correction.** Earlier indoor PX4 results were contaminated by simulated pose data on the external vision channel. Use the [current acceptance records](docs/USV_SIM_FREEZE.md) for the isolated configuration. Navigation success is evaluated in the estimated frame and can coexist with substantial physical endpoint error.
-
-Run one command at a time. Choose `catamaran` or `monohull` with `boat:=`. Gazebo and RViz open by default.
+In a sourced terminal, run one simulation at a time. Gazebo and RViz open by default.
+Use **Nav2 Goal** in RViz for one target or **Navigation 2** for waypoints.
+Stop with Ctrl+C before switching vessels.
 
 ```bash
-# Indoor mode with simulated LiDAR and rf2o odometry
-ros2 launch usv_sim port.launch.py boat:=catamaran indoor_mode:=true
+# Default harbor with the catamaran and standalone rf2o
+ros2 launch usv_sim sim.launch.py
 
-# Outdoor mode with PX4 GPS odometry and simulated thrusters
-ROS_DOMAIN_ID=116 GZ_PARTITION=usv_port_sitl \
-  ros2 launch usv_sim port.launch.py boat:=monohull px4_sitl:=true
-
-# Indoor PX4 EKF2 with rf2o external position and velocity
-ROS_DOMAIN_ID=116 GZ_PARTITION=usv_port_sitl \
-  ros2 launch usv_sim port.launch.py boat:=monohull px4_sitl:=true indoor_mode:=true
+# Same harbor with the monohull
+ros2 launch usv_sim sim.launch.py boat:=monohull
 ```
 
-For SITL, the launch expects a PX4 build under `~/PX4-Autopilot` by default. Pass `px4_dir:=/path/to/PX4-Autopilot` for a different installation. Use **Nav2 Goal** for a single target or the **Navigation 2** panel to send multiple waypoints.
+### PX4 SITL
 
-### Real vessel
+Use a dedicated simulation terminal. Set the following variables only in that terminal.
+The default PX4 checkout is `~/PX4-Autopilot`. Select either hull with `boat:=catamaran` or `boat:=monohull`.
+
+```bash
+export ROS_DOMAIN_ID=116
+export GZ_PARTITION=usv_port_sitl
+
+# Indoor LiDAR + gyro assistance + PX4 EKF2
+ros2 launch usv_sim sim.launch.py boat:=monohull px4_sitl:=true indoor_mode:=true
+
+# Outdoor GNSS + PX4 EKF2
+ros2 launch usv_sim sim.launch.py boat:=catamaran px4_sitl:=true indoor_mode:=false
+```
+
+## Options
+
+| Argument | Default | Effect |
+| --- | --- | --- |
+| `boat` | `catamaran` | Select the hull. Both use the same harbor. |
+| `px4_sitl` | `false` | Start PX4 and the DDS agent with simulated propulsion. |
+| `indoor_mode` | `auto` | Use rf2o without SITL or GNSS with SITL. Explicit `false` without SITL selects simulator odometry. |
+| `gyro_aid` | `true` | Align rf2o increments with gyro yaw in indoor SITL. Set to `false` for the original input. |
+| `traffic_guard` | `true` | Use simulated positions for traffic yielding. Disable for LiDAR-only avoidance. |
+| `headless`, `rviz` | `false`, `true` | Set `headless:=true rviz:=false` for unattended tests. |
+| `px4_dir`, `xrce_port` | `~/PX4-Autopilot`, `8896` | PX4 checkout and DDS agent port. |
+
+The installed `port.launch.py` remains available for existing commands.
+Use `ros2 launch usv_sim sim.launch.py --show-args` for all arguments.
+See [interfaces and launch files](docs/interface.md) for the topic flow and test scenes.
+
+## Real Vessel
+
+Use fresh terminals without the simulation environment variables.
 
 Run the sensor bridge, Nav2 and the control bridge in separate sourced terminals. Choose the bridge mode for the available localization sensors.
 
@@ -76,16 +109,20 @@ The velocity bridge requires fresh armed Offboard status on `/fmu/out/vehicle_st
 
 The onboard launch resolves both behavior trees from the installed package. Override `serial_device` and `serial_baud` as needed. The hardware bridge defaults to velocity commands. Only the harbor SITL launch selects reversible differential actuator control. Validate on hardware before deployment.
 
-## Repository layout
+## Repository Layout
 
 | Path | Contents |
 | --- | --- |
 | `ros2_ws/src/usv_core/` | PX4 bridges, localization interfaces, and real-vessel Nav2 configuration |
 | `ros2_ws/src/usv_sim/` | Simulation launch files, propulsion and navigation integration |
-| `sim/` | Gazebo models, worlds and dynamics checks |
+| `sim/` | Gazebo models, worlds, textures and GUI layout |
+| `tools/tests/` | Harbor, propulsion and bridge regression tests |
 | `docs/` | Deployment, release and acceptance records |
 | `images/` | Navigation demonstration GIFs |
 
-- [Harbor release guide and tests](docs/USV_SIM_FREEZE.md)
-- [Calm-water models and dynamics checks](sim/BPLUS.md)
+Earlier indoor SITL tests before G10 included simulated pose in the external vision input.
+The v0.3.0 figures predate gyro assistance. Compare runs using the same localization settings.
+
+- [Harbor release guide and tests](docs/validation/harbor.md)
+- [Calm-water models and dynamics checks](docs/validation/hydrodynamics.md)
 - [USV development notes](docs/USV_开发文档.pdf)

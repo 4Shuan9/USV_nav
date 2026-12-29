@@ -89,7 +89,7 @@ def populate(world, share):
     mat = water.find('material')
     mat.find('ambient').text = mat.find('diffuse').text = '1 1 1 1'
     metal = ET.SubElement(ET.SubElement(mat,'pbr'),'metal')
-    ET.SubElement(metal,'albedo_map').text = (share/'config/harbor_water.png').as_uri()
+    ET.SubElement(metal,'albedo_map').text = (share/'worlds/textures/harbor_water.png').as_uri()
     ET.SubElement(metal,'metalness').text = '0'
     ET.SubElement(metal,'roughness').text = '.72'
     ET.SubElement(world.find('scene'),'origin_visual').text = 'false'

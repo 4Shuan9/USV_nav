@@ -227,7 +227,7 @@ def main():
         os.environ.update(GZ_PARTITION=f'test_port_{os.getpid()}', GZ_IP='127.0.0.1',
                           ROS_DOMAIN_ID=str(40+os.getpid()%50), ROS_LOG_DIR=folder)
         args.log = Path(folder)/'test_launch.log' if not args.out else args.out.with_suffix('.log')
-        cmd = ['ros2','launch','usv_sim','port.launch.py','boat:='+args.boat,'rviz:=false',
+        cmd = ['ros2','launch','usv_sim','sim.launch.py','boat:='+args.boat,'rviz:=false',
                'headless:=true','indoor_mode:='+str(args.mode!='sitl').lower(),
                'px4_sitl:='+str(args.mode!='rf2o').lower(), 'px4_dir:='+args.px4_dir,
                'traffic_guard:='+str(not args.no_guard).lower(), 'lidar_noise:='+str(args.noise),

@@ -105,7 +105,7 @@ def sensor_launch(environment=None, camera='0.4 -2.27 3.20 0 0.95 1.5707963',
     tmp = tempfile.TemporaryDirectory(prefix='usv_sensors_')
     path = Path(tmp.name)/'sensors.sdf'
     scene(share, path, environment, selected)
-    gui = (share/'config/harbor_gui.config').read_text()
+    gui = (share/'worlds/gui.config').read_text()
     gui_file = path.with_suffix('.config')
     gui_file.write_text(gui.replace('@WIDTH@', '830').replace('@HEIGHT@', '845')
                     .replace('@CAMERA@', camera))
@@ -120,7 +120,7 @@ def sensor_launch(environment=None, camera='0.4 -2.27 3.20 0 0.95 1.5707963',
                   remappings=list(bridge_remappings), output='screen')
     frames = Node(package='usv_sim', executable='sensor_frames.py', arguments=[str(path)],
                   parameters=[{'use_sim_time':True}],output='screen')
-    config = view_file or share/'config/sensors.rviz'
+    config = view_file or share/'rviz2/sensors.rviz'
     if scale:
         view = config.read_text().replace('Scale: 102', f'Scale: {scale}')
         config = path.with_suffix('.rviz')

@@ -22,7 +22,7 @@ def generate_launch_description():
     run_path(str(here/'basin.py'))['populate'](world, share, folder)
     path = folder/'basin.sdf'
     tree.write(path)
-    gui = (share/'config/harbor_gui.config').read_text()
+    gui = (share/'worlds/gui.config').read_text()
     config = path.with_suffix('.config')
     config.write_text(gui.replace('@WIDTH@', '1360').replace('@HEIGHT@', '920')
                     .replace('@CAMERA@', '6 -27 29.5 0 0.948 1.789'))

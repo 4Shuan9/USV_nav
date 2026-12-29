@@ -1,4 +1,4 @@
-"""One 1.8 m survey vessel in the common G1 basin."""
+"""Launch one 1.8 m survey vessel in the shared harbor."""
 from pathlib import Path
 from runpy import run_path
 import tempfile
@@ -67,6 +67,8 @@ def start(context):
     mode = LaunchConfiguration('indoor_mode').perform(context)
     sitl = LaunchConfiguration('px4_sitl').perform(context) == 'true'
     indoor = not sitl if mode == 'auto' else mode == 'true'
+    aided = indoor and sitl and LaunchConfiguration('gyro_aid').perform(context) == 'true'
+    ev_topic = 'odom_aided' if aided else 'odom_rf2o'
     guard_on = LaunchConfiguration('traffic_guard').perform(context) == 'true'
     lidar_range = float(LaunchConfiguration('lidar_range').perform(context))
     if not 1 <= lidar_range <= 100:
@@ -135,7 +137,7 @@ def start(context):
                 <odom_topic>/{name}/odom</odom_topic></plugin>"""))
 
     _, beam, color = nav['BOATS'][original]
-    view = yaml.safe_load((share/'config/sensors.rviz').read_text())
+    view = yaml.safe_load((share/'rviz2/sensors.rviz').read_text())
     manager = view['Visualization Manager']
     manager['Views']['Current'].update(Scale=19, X=0)
     displays = manager['Displays']
@@ -188,15 +190,18 @@ def start(context):
         localization.append(RegisterEventHandler(OnProcessStart(
             target_action=rf2o, on_start=[TimerAction(period=1., actions=[scan_bridge])])))
         localization.append(TimerAction(period=delays[0], actions=[rf2o]))
+        if aided:
+            localization.append(Node(package='usv_sim', executable='port_rf2o.py', namespace=boat,
+                                     parameters=[{'use_sim_time': True}], output='screen'))
         if sitl:
             localization.append(Node(package='usv_core', executable='rf2o_to_px4', namespace=boat,
                 parameters=[{'use_sim_time': True, 'use_sample_stamp': True}],
-                remappings=[('/odom_rf2o', f'/{boat}/odom_rf2o'),
+                remappings=[('/odom_rf2o', f'/{boat}/{ev_topic}'),
                             ('/fmu/in/vehicle_visual_odometry', '/port_sitl/fmu/in/vehicle_visual_odometry')]))
     if sitl:
         propulsion = px4['sitl_actions'](
             folder, boat, model_file, LaunchConfiguration('px4_dir').perform(context),
-            int(LaunchConfiguration('xrce_port').perform(context)), indoor, delays[2])
+            int(LaunchConfiguration('xrce_port').perform(context)), indoor, delays[2], ev_topic)
     else:
         propulsion = controls((boat,), model_file, [('cmd_vel', 'guarded_cmd_vel')])
     ready = Node(package='usv_sim', executable='port_ready.py', namespace=boat,
@@ -217,7 +222,7 @@ def start(context):
 
 def generate_launch_description():
     return LaunchDescription([
-        DeclareLaunchArgument('boat', choices=['catamaran', 'monohull']),
+        DeclareLaunchArgument('boat', default_value='catamaran', choices=['catamaran', 'monohull']),
         DeclareLaunchArgument('headless', default_value='false', choices=['true', 'false']),
         DeclareLaunchArgument('traffic_guard', default_value='true', choices=['true', 'false']),
         DeclareLaunchArgument('rf2o_delay', default_value='2.0'),
@@ -228,6 +233,8 @@ def generate_launch_description():
         DeclareLaunchArgument('rear_blind_deg', default_value='0'),
         DeclareLaunchArgument('indoor_mode', default_value='auto', choices=['auto', 'true', 'false'],
                               description='Use RF2O laser odometry in the port'),
+        DeclareLaunchArgument('gyro_aid', default_value='true', choices=['true', 'false'],
+                              description='Use gyro-aligned rf2o displacement for indoor SITL only'),
         DeclareLaunchArgument('px4_sitl', default_value='false', choices=['true', 'false']),
         DeclareLaunchArgument('px4_dir', default_value=str(Path.home()/'PX4-Autopilot')),
         DeclareLaunchArgument('xrce_port', default_value='8896'),

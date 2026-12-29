@@ -1,4 +1,6 @@
-# USV_nav 仿真发布版 v0.3.0
+# USV_nav 港口仿真 v0.4.0
+
+本版统一使用 `sim.launch.py`，兼容 `port.launch.py`。室内 SITL 默认启用陀螺仪辅助，独立 rf2o 和实船接口保持不变。详见[启动与接口](../interface.md)。下方 G10 记录属于 v0.3.0。
 
 ## 验证环境
 
@@ -81,19 +83,23 @@ Gazebo 的 OdometryPublisher 默认向 /model/{boat}/odometry_with_covariance �
 
 初测曾遇到 Nav2 控制器异常退出和 Gazebo 强制终止。回归脚本现在先请求 Nav2 生命周期管理器关闭，再通过独立分区的 Gazebo 服务关闭服务器。通过记录针对这一关停路径，未覆盖所有 GUI 关窗方式。
 
-[主测试记录](g10_evidence/harbor.json) · [附加测试](g10_evidence/extra.json)。解包后独立构建两个包并复测隔离控制接口，未接入真实硬件。硬件控制入口、状态话题及人工授权见 [README](../README.md)。硬件速度接口与 SITL 直接驱动接口应分别验证。
+[主测试记录](g10/harbor.json) · [附加测试](g10/extra.json)。解包后独立构建两个包并复测隔离控制接口，未接入真实硬件。硬件控制入口、状态话题及人工授权见 [README](../../README.md)。硬件速度接口与 SITL 直接驱动接口应分别验证。
+
+## 当前工作区回归
+
+以下命令使用整理后的目录。复现 v0.3.0 归档时，请使用该标签自带的测试路径和启动说明。当前室内 SITL 默认启用陀螺仪辅助，历史 G10 数据对应未辅助版本。
 
 在已加载工作区的仓库根目录执行。每次只运行一个 PX4 实例。默认清理测试目录，加 `--out /tmp/test_usv_result.json` 可保留结果与同名日志。
 
 ```bash
 set -e
-python3 sim/tests/test_control_bridge.py
+python3 tools/tests/test_control_bridge.py
 for boat in catamaran monohull; do
   for mode in rf2o sitl indoor; do
-    python3 sim/tests/test_port_acceptance.py --boat "$boat" --mode "$mode"
+    python3 tools/tests/test_port_acceptance.py --boat "$boat" --mode "$mode"
   done
-  python3 sim/tests/test_port_acceptance.py --boat "$boat" --mode rf2o --through --no-guard --noise 0.015 --blind 20
+  python3 tools/tests/test_port_acceptance.py --boat "$boat" --mode rf2o --through --no-guard --noise 0.015 --blind 20
 done
-python3 sim/tests/test_port_acceptance.py --boat monohull --mode rf2o --lidar-range 24
-python3 sim/tests/test_port_acceptance.py --boat catamaran --mode indoor --drop-rf2o
+python3 tools/tests/test_port_acceptance.py --boat monohull --mode rf2o --lidar-range 24
+python3 tools/tests/test_port_acceptance.py --boat catamaran --mode indoor --drop-rf2o
 ```

@@ -106,7 +106,7 @@ def generate_launch_description():
     tmp = tempfile.TemporaryDirectory(prefix='usv_navigation_')
     folder = Path(tmp.name)
     config = share/'config'
-    view = yaml.safe_load((config/'sensors.rviz').read_text())
+    view = yaml.safe_load((share/'rviz2/sensors.rviz').read_text())
     manager = view['Visualization Manager']
     manager['Views']['Current']['Scale'] = 52
 

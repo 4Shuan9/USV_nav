@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""B+ calm-water regression. TEMPORARY TEST worlds removed on exit."""
+"""Calm-water regression. Temporary worlds are removed on exit."""
 import math
 import os
 from pathlib import Path
@@ -14,7 +14,7 @@ from gz.transport13 import Node
 from gz.msgs10.pose_v_pb2 import Pose_V
 from gz.msgs10.double_pb2 import Double
 
-root = Path(__file__).resolve().parents[1]
+root = Path(__file__).resolve().parents[2]/'sim'
 names = ('catamaran_750', 'monohull_750')
 os.environ.update(GZ_PARTITION=f'test_bplus_{os.getpid()}', GZ_IP='127.0.0.1',
                   GZ_SIM_RESOURCE_PATH=str(root/'models'), SDF_PATH=str(root/'models'))

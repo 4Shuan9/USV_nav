@@ -22,7 +22,19 @@ install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/../../../sim/models/blueboat_750"
   DESTINATION share/${PROJECT_NAME}/models)
 install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/../../../sim/worlds"
   DESTINATION share/${PROJECT_NAME})
-install(DIRECTORY launch config DESTINATION share/${PROJECT_NAME})
-install(PROGRAMS scripts/port_ready.py scripts/port_px4_io.py scripts/port_traffic.py scripts/sensor_frames.py scripts/velocity_control.py scripts/control_demo.py scripts/nav_mission.py DESTINATION lib/${PROJECT_NAME})
+install(DIRECTORY launch config rviz2 DESTINATION share/${PROJECT_NAME}
+  PATTERN "__pycache__" EXCLUDE)
+# Keep existing port.launch.py commands working with the same implementation.
+install(FILES launch/sim.launch.py DESTINATION share/${PROJECT_NAME}/launch RENAME port.launch.py)
+install(PROGRAMS
+  scripts/port_rf2o.py
+  scripts/port_ready.py
+  scripts/port_px4_io.py
+  scripts/port_traffic.py
+  scripts/sensor_frames.py
+  scripts/velocity_control.py
+  scripts/control_demo.py
+  scripts/nav_mission.py
+  DESTINATION lib/${PROJECT_NAME})
 ament_environment_hooks("${CMAKE_CURRENT_SOURCE_DIR}/models.dsv.in")
 ament_package()

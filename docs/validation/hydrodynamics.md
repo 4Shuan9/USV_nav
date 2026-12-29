@@ -1,4 +1,4 @@
-# B+ 双艇静水仿真
+# 双艇静水仿真与水动力回归
 
 模型用于导航联调和控制器敏感性测试。质量、惯量、水动力系数与推进响应均未经过实船辨识。两艇的差异来自当前参数假设，不能据此给真实船型排名。原版 blueboat_750 不受影响。
 
@@ -9,14 +9,15 @@
 ```bash
 cd ~/USV_nav/ros2_ws
 source /opt/ros/humble/setup.bash
-colcon build --packages-select usv_sim
-source install/setup.bash
-cd ../sim
-python3 tests/test_bplus.py
-# 带键盘控制的双艇演示
-python3 tests/test_lineup/test_dynamics.py
+source ~/ros2_ws/install/local_setup.bash
+colcon build --packages-up-to usv_sim
+source install/local_setup.bash
+cd ..
+python3 tools/tests/test_hydrodynamics.py
+# 双艇自动控制演示
+ros2 launch usv_sim control.launch.py demo:=true
 # 或单独打开静水场景
-gz sim -r worlds/survey_pair.sdf
+gz sim -r sim/worlds/survey_pair.sdf
 ```
 
 ## 模型与标定
@@ -49,4 +50,4 @@ gz sim -r worlds/survey_pair.sdf
 
 港口启动时按 1.80 / 0.75 的长度比缩放。质量和推力上限随长度比的三次方变化，转动惯量随五次方变化。速度控制器的纵向积分限幅取单桨推力上限的 40%，偏航积分限幅取单桨推力上限与两桨中心距乘积的 20%。停推或反馈超时后清除积分。港口 SITL 走独立的 PX4 Offboard 差速控制路径。
 
-[静水回归数据](../docs/g9_evidence/bplus.txt) 对应 750 mm 模型。[港口验收](../docs/USV_SIM_FREEZE.md) 对应 1.80 m 模型。两者使用不同的试验工况。
+[静水回归数据](g9/bplus.txt) 对应 750 mm 模型。[港口验收](harbor.md) 对应 1.80 m 模型。两者使用不同的试验工况。
